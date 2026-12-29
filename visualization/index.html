@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+  <title>Pratinjau muatan FleetLoad</title>
+  <style>
+    html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #eeede9 }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none }
+    #status { position: absolute; inset: 20px auto auto 20px; font: 14px system-ui; color: #141414 }
+  </style>
+</head>
+<body>
+  <main id="viewport" aria-label="Truk dan muatan 3D"></main>
+  <div id="status" role="status">Memuat model 3D…</div>
+  <script defer src="./viewer.js"></script>
+</body>
+</html>
