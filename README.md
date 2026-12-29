@@ -6,7 +6,7 @@ Aplikasi operasional logistik dan rantai pasok untuk Web dan Android. Antarmuka 
 
 Gunakan Flutter 3.50.1, Dart 3.14.0, dan Node.js 24 atau versi kompatibel. Untuk Android, lengkapi SDK dan perangkat atau emulator melalui Android Studio, lalu jalankan `flutter doctor -v`.
 
-1. Salin `.env.example` ke `.env`. Isi URL dan publishable key Supabase. Jika proyek masih memakai anon key lama, kosongkan publishable key dan isi `SUPABASE_ANON_KEY`.
+1. Gunakan `.env.example` sebagai acuan saat membuat `.env` lokal. Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY`. Jika proyek masih memakai anon key lama, kosongkan publishable key dan isi `SUPABASE_ANON_KEY`.
 2. Ikuti provisioning di bawah.
 3. Jalankan perintah berikut dari root proyek.
 
@@ -21,9 +21,9 @@ Konfigurasi client diikutkan dalam bundle aplikasi. Simpan kredensial administra
 
 ## Menyiapkan Supabase
 
-1. Pada proyek FleetLoad di Supabase, aktifkan provider email dan nonaktifkan opsi yang mengizinkan pendaftaran pengguna baru. Setel kebijakan kata sandi minimal 8 karakter.
-2. Terapkan `supabase/migrations/20261229000000_profiles.sql` melalui SQL Editor atau alur migrasi CLI yang sudah terhubung ke proyek FleetLoad.
-3. Di **Authentication → Users**, buat dan konfirmasi tiga akun demo berikut melalui workflow administratif. Buat kata sandi masing-masing dengan pengelola kata sandi dan bagikan melalui kanal yang sesuai.
+1. Di **Authentication → Sign In / Providers**, aktifkan **Email**, lalu matikan **Allow new users to sign up** dan **Allow anonymous sign-ins**. Klik **Save changes**.
+2. Periksa skema `public` di **Table Editor**. Jika tabel `profiles` dan tipe `public.fleetload_role` belum ada, buka **SQL Editor → New query**, tempel seluruh isi [migrasi profiles](supabase/migrations/20261229000000_profiles.sql), lalu klik **Run** sekali. Jika tabel atau tipe sudah ada, periksa skema sebelum menerapkan migrasi.
+3. Di **Authentication → Users → Add user → Create new user**, buat ketiga akun demo berikut dan aktifkan **Auto Confirm User**. Buat kata sandi dengan pengelola kata sandi dan simpan secara lokal.
 
 | Akun | Peran |
 | --- | --- |
@@ -48,6 +48,8 @@ on conflict (id) do nothing;
 5. Coba login dengan setiap akun. Pada proyek uji, ubah `is_active` akun pengujian ke `false` lewat SQL Editor, lalu pastikan aplikasi menolak akses operasional. Jalankan `supabase/tests/profiles.sql` pada database uji setelah migrasi untuk menguji izin kolom dan akses antar akun.
 
 RLS mengizinkan akun membaca profilnya sendiri dan mengubah nama serta telepon selama aktif. Peran dan status aktivasi dikelola oleh administrator melalui jalur server. Modul operasional berikutnya memerlukan RLS masing-masing, termasuk pembatasan distribusi ke pengemudi yang ditugaskan.
+
+Untuk verifikasi otomatis dengan akun demo, simpan kata sandi secara lokal di `.env.demo.local` dengan nama variabel `FLEETLOAD_ADMIN_PASSWORD`, `FLEETLOAD_WAREHOUSE_PASSWORD`, dan `FLEETLOAD_DRIVER_PASSWORD`. Git mengabaikan berkas ini.
 
 ## Viewer dan pengujian
 

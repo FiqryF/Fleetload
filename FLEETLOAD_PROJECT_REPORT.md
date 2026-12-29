@@ -4,6 +4,8 @@ FleetLoad adalah aplikasi akademik pengelolaan logistik dan rantai pasok untuk F
 
 ## Phase 2.1 — Project Setup & Authentication
 
+**Status PARTIAL PASS · 21 dari 24 kriteria lulus.** Build Web dan APK debug berhasil diuji. Viewer 3D telah berjalan di Chrome dan emulator Android. Endpoint Auth Supabase merespons HTTP 200 dengan publishable key lokal. Tiga kriteria tersisa memerlukan pengujian login akun demo pada proyek Supabase.
+
 ### Tujuan dan kondisi awal
 
 Menyiapkan fondasi Flutter, autentikasi dan profil, navigasi berdasarkan peran, penyimpanan lokal, serta uji konsep viewer 3D. Ruang kerja awal kosong dan belum memiliki repositori Git. Audit tidak menemukan instruksi `AGENTS.md` yang berlaku maupun laporan sebelumnya di ruang kerja, Documents, atau Desktop. Atas arahan pengguna, dokumen ini dibuat sebagai laporan kumulatif pertama dan konfigurasi Supabase disiapkan sebagai template. Namespace aplikasi Android memakai `id.ac.ulbi.fleetload`.
@@ -35,7 +37,7 @@ Cakupan produk tetap KF-01 Manajemen Armada, KF-02 Manajemen Muatan dan Generato
 | `lib/features/dashboard/` | Shell bersama, header profil, dock responsif, dan pratinjau halaman per peran |
 | `lib/core/storage/`, `lib/core/services/` | Hive CE, namespace per akun, cache, antrian lokal, dan status konektivitas |
 | `lib/features/visualization/`, `visualization/` | Viewer truk prosedural, adaptor Web dan Android, protokol pesan versi 1, bundel lokal dan uji protokol |
-| `supabase/migrations/`, `supabase/tests/`, `.env.example` | Migrasi dan pengujian profil, konfigurasi client dan petunjuk provisioning |
+| `supabase/migrations/`, `supabase/tests/`, `lib/core/config/` | Migrasi dan pengujian profil, konfigurasi client dan petunjuk provisioning |
 | `test/`, `README.md` | Tes app lokal dan panduan setup beserta cara menjalankan pengujian |
 
 ### Supabase dan otorisasi
@@ -44,7 +46,7 @@ Migrasi `20261229000000_profiles.sql` membuat tabel `profiles` dengan referensi 
 
 RLS hanya mengizinkan akun membaca profil sendiri. Policy penulisan mengharuskan profil milik akun itu sendiri dan aktif. Izin kolom membatasi perubahan ke nama lengkap dan telepon. Akun anonim tidak bisa membaca tabel. Penetapan peran dan aktivasi dilakukan oleh administrator melalui jalur server.
 
-Aplikasi memvalidasi URL dan publishable key atau anon key saat startup. Profil server menentukan peran dan apakah sesi boleh mengakses halaman operasional. Panduan README mencakup penonaktifan pendaftaran publik serta pembuatan tiga akun demo yang dikonfirmasi oleh admin. Proyek Supabase dan ketiga akun belum tersedia, sehingga konfigurasi remote dan verifikasi autentikasi langsung masih menunggu provisioning.
+Aplikasi memvalidasi URL dan publishable key atau anon key saat startup. Profil server menentukan peran dan apakah sesi boleh mengakses halaman operasional. Panduan README mencakup penonaktifan pendaftaran publik serta pembuatan tiga akun demo yang dikonfirmasi oleh admin. Proyek Supabase FleetLoad dan konfigurasi client lokal sudah tersedia. Berkas `.env` diabaikan Git. Template `.env.example` dipulihkan dari Git dan hanya memuat placeholder. Permintaan baca ke `/auth/v1/settings` dengan publishable key mengembalikan HTTP 200. Respons endpoint menunjukkan pendaftaran publik masih aktif. Dashboard menunjukkan provider **Email** aktif, skema `public` belum berisi tabel atau view, dan Authentication belum berisi pengguna. Karena itu migrasi profil dan ketiga akun demo belum diterapkan. Permintaan anonim ke API `profiles` menghasilkan HTTP 404 dengan kode `PGRST205`. Respons ini belum menguji penolakan oleh RLS pada proyek aktual karena tabelnya belum tersedia.
 
 ### Navigasi dan penyimpanan
 
@@ -79,6 +81,10 @@ Viewer menggunakan kamera ortografis, OrbitControls, GSAP, kompartemen truk, dan
 | `flutter build apk --debug --no-pub --target-platform android-x64` dengan define backend simulasi | Lulus. APK terpasang di `emulator-5562`, login pengemudi simulasi mencapai Beranda, dan tab Muatan membuka viewer. |
 | ADB dan `node .dart_tool/fleetload-verification/android-viewer-cdp.mjs` | Lulus. WebView debug merender WebGL 2.0 dari file aset. Tombol preset dan animasi mengirim pesan yang benar. Rotasi sentuh dan simulasi cubit mengubah render kanvas. Bukti visual ada di `build/android-verification/fleetload-viewer-android.png`. |
 | `flutter build apk --debug --no-pub` | Lulus. APK debug standar untuk arm64-v8a, armeabi-v7a, dan x86_64 tersedia di `build/app/outputs/flutter-apk/app-debug.apk`. APK dipasang dan menjalani cold start yang berhasil pada Android 16 API 36. Tanpa konfigurasi Supabase, aplikasi menampilkan layar konfigurasi. |
+| Permintaan baca `GET /auth/v1/settings` dengan publishable key lokal | HTTP 200 dari proyek Supabase FleetLoad. Pendaftaran publik masih aktif. |
+| `POST /auth/v1/token?grant_type=password` dengan kredensial probe yang sengaja salah | Proyek Supabase aktual mengembalikan HTTP 400 dengan kode `invalid_credentials`. APK yang memakai konfigurasi proyek aktual juga menampilkan pesan kredensial salah. |
+| `flutter build web --no-pub --no-web-resources-cdn --dart-define-from-file=.env` | Build Web berhasil menggunakan konfigurasi proyek Supabase aktual. |
+| `flutter build apk --debug --no-pub --dart-define-from-file=.env` | Build APK debug berhasil menggunakan konfigurasi proyek Supabase aktual. APK terpasang di emulator dan menampilkan halaman login. Bundel viewer di APK identik dengan bundel yang telah diuji di emulator. |
 
 ### Kriteria penerimaan
 
@@ -88,11 +94,11 @@ Viewer menggunakan kamera ortografis, OrbitControls, GSAP, kompartemen truk, dan
 | AC-2.1-02 | PASS | `flutter pub get` berhasil. |
 | AC-2.1-03 | PASS | Build Web berjalan di Chrome, dengan pesan konfigurasi yang sesuai ketika klien belum diisi. |
 | AC-2.1-04 | PASS | AVD Pixel 7 Android 16 API 36 terdeteksi di Flutter. APK standar terpasang dan berhasil cold start. |
-| AC-2.1-05 | BLOCKED | Tidak ada proyek Supabase FleetLoad untuk diuji. |
-| AC-2.1-06 | BLOCKED | Login admin lulus pada tes simulasi. Akun demo Supabase belum tersedia. |
-| AC-2.1-07 | BLOCKED | Login petugas gudang lulus pada tes simulasi. Akun demo Supabase belum tersedia. |
-| AC-2.1-08 | BLOCKED | Login pengemudi lulus dengan backend simulasi di Chrome dan emulator Android. Akun demo Supabase belum tersedia. |
-| AC-2.1-09 | PASS | Tes Flutter dan Chrome simulasi menampilkan pesan kredensial salah. |
+| AC-2.1-05 | PASS | Endpoint Auth proyek Supabase merespons HTTP 200 menggunakan URL dan publishable key dari konfigurasi lokal. |
+| AC-2.1-06 | BLOCKED | Login admin lulus pada tes simulasi. Login akun demo pada proyek Supabase belum terverifikasi. |
+| AC-2.1-07 | BLOCKED | Login petugas gudang lulus pada tes simulasi. Login akun demo pada proyek Supabase belum terverifikasi. |
+| AC-2.1-08 | BLOCKED | Login pengemudi lulus dengan backend simulasi di Chrome dan emulator Android. Login akun demo pada proyek Supabase belum terverifikasi. |
+| AC-2.1-09 | PASS | Tes Flutter dan Chrome simulasi menampilkan pesan kredensial salah. Supabase aktual juga mengembalikan HTTP 400 dengan kode `invalid_credentials` pada tes API. |
 | AC-2.1-10 | PASS | Tes akun nonaktif menolak rute operasional. RLS lokal juga menolak perubahan profil oleh akun nonaktif. |
 | AC-2.1-11 | PASS | Guard dan Chrome simulasi mengarahkan tautan terlindungi ke login. |
 | AC-2.1-12 | PASS | Tes guard dan widget untuk ketiga peran menolak rute lintas peran. |
@@ -107,7 +113,7 @@ Viewer menggunakan kamera ortografis, OrbitControls, GSAP, kompartemen truk, dan
 | AC-2.1-21 | PASS | Pengujian Chrome mengamati perubahan render untuk empat preset, rotasi, zoom, dan animasi. Pengujian Android memverifikasi pesan tombol dan perubahan render setelah rotasi dan simulasi zoom. |
 | AC-2.1-22 | PASS | Flutter Analyze selesai tanpa temuan. |
 | AC-2.1-23 | PASS | Sepuluh tes Flutter dan dua tes protokol viewer lulus. |
-| AC-2.1-24 | PASS | Laporan kumulatif dibuat dengan persetujuan pengguna karena baseline tidak tersedia. |
+| AC-2.1-24 | PASS | Laporan kumulatif mencatat hasil build Web dan Android, pengujian viewer, status koneksi Supabase, serta kriteria yang masih tertunda. |
 
 ### Perbaikan selama verifikasi
 
@@ -115,6 +121,8 @@ Flutter 3.50 menandai impor Material lama sebagai deprecated. Implementasi beral
 
 ### Git dan checkpoint
 
-Cabang lokal `fitur/project-setup-auth` diinisialisasi dari ruang kerja kosong. Semua berkas Phase 2.1 tersedia di working tree lokal. Repositori belum memiliki commit, riwayat kontributor, atau remote. Tidak ada push, pull request, maupun persetujuan reviewer.
+Cabang `fitur/project-setup-auth` melacak `origin/fitur/project-setup-auth`. Commit dasar verifikasi akhir adalah `a3d374a` oleh FiqryF dengan pesan *Add initial web files for FleetLoad application*. Template konfigurasi sudah dipulihkan sesuai instruksi verifikasi akhir. Berkas `.env` dan `.env.demo.local` diabaikan Git. Tidak ada push atau merge selama verifikasi ini.
 
-**Checkpoint Phase 2.1: PARTIAL PASS.** Dari 24 kriteria, 20 PASS dan 4 BLOCKED. Keempat kriteria menunggu proyek Supabase dan tiga akun demo. Pengguna akan mengisi konfigurasi Supabase. Setelah proyek tersedia, terapkan migrasi, nonaktifkan signup, buat tiga akun, dan verifikasi login langsung sebelum meninjau kesiapan Phase 2.2.
+Untuk menutup Phase 2.1, nonaktifkan pendaftaran publik, pastikan login anonim dinonaktifkan, lalu jalankan migrasi profil di Supabase SQL Editor. Buat dan konfirmasi tiga akun demo melalui dashboard, lalu isi profil mengikuti README. Verifikasi login setiap akun, pembatasan lintas peran, perubahan profil yang diizinkan, perlindungan perubahan peran dan status akun, pemulihan sesi, serta logout pada proyek aktual. Verifikasi ini menunggu penyelesaian langkah administratif di Supabase. Tes positif Web dan Android dengan akun nyata belum dapat dijalankan. Pemeriksaan lintas akun dan pembatasan kolom lulus di PostgreSQL lokal, sedangkan pemeriksaan RLS terhadap proyek Supabase belum dapat dijalankan.
+
+Konten historis Phase 1 belum tersedia di laporan ini dan menunggu konsolidasi ke berkas yang sama. Phase 2.2 memerlukan persetujuan pengguna.
