@@ -4,7 +4,7 @@ FleetLoad adalah aplikasi akademik pengelolaan logistik dan rantai pasok untuk F
 
 ## Phase 2.1 — Project Setup & Authentication
 
-**Status PARTIAL PASS · 21 dari 24 kriteria lulus.** Build Web dan APK debug berhasil diuji. Viewer 3D telah berjalan di Chrome dan emulator Android. Endpoint Auth Supabase merespons HTTP 200 dengan publishable key lokal. Tiga kriteria tersisa memerlukan pengujian login akun demo pada proyek Supabase.
+**Status PARTIAL PASS.** Seluruh 24 kriteria penerimaan tercatat lulus, termasuk konfirmasi pengguna atas login ketiga akun demo di Web dan Android. Penutupan fase masih menunggu penonaktifan pendaftaran publik pada proyek Supabase.
 
 ### Tujuan dan kondisi awal
 
@@ -46,7 +46,23 @@ Migrasi `20261229000000_profiles.sql` membuat tabel `profiles` dengan referensi 
 
 RLS hanya mengizinkan akun membaca profil sendiri. Policy penulisan mengharuskan profil milik akun itu sendiri dan aktif. Izin kolom membatasi perubahan ke nama lengkap dan telepon. Akun anonim tidak bisa membaca tabel. Penetapan peran dan aktivasi dilakukan oleh administrator melalui jalur server.
 
-Aplikasi memvalidasi URL dan publishable key atau anon key saat startup. Profil server menentukan peran dan apakah sesi boleh mengakses halaman operasional. Panduan README mencakup penonaktifan pendaftaran publik serta pembuatan tiga akun demo yang dikonfirmasi oleh admin. Proyek Supabase FleetLoad dan konfigurasi client lokal sudah tersedia. Berkas `.env` diabaikan Git. Template `.env.example` dipulihkan dari Git dan hanya memuat placeholder. Permintaan baca ke `/auth/v1/settings` dengan publishable key mengembalikan HTTP 200. Respons endpoint menunjukkan pendaftaran publik masih aktif. Dashboard menunjukkan provider **Email** aktif, skema `public` belum berisi tabel atau view, dan Authentication belum berisi pengguna. Karena itu migrasi profil dan ketiga akun demo belum diterapkan. Permintaan anonim ke API `profiles` menghasilkan HTTP 404 dengan kode `PGRST205`. Respons ini belum menguji penolakan oleh RLS pada proyek aktual karena tabelnya belum tersedia.
+Aplikasi memvalidasi URL dan publishable key atau anon key saat startup. Profil server menentukan peran dan apakah sesi boleh mengakses halaman operasional. Konfigurasi menggunakan `.env` lokal yang diabaikan Git. `.env.example` hanya memuat placeholder.
+
+### Provisioning dan verifikasi login Supabase
+
+Pada audit awal, API `profiles` mengembalikan `PGRST205`. Migrasi `fleetload_profiles` kemudian berhasil diterapkan pada proyek Supabase aktual. Pemeriksaan katalog mengonfirmasi RLS aktif, hak baca untuk `authenticated`, serta pembatasan perubahan kolom `role` dan `is_active`. Permintaan anonim terbaru ke `profiles` ditolak dengan HTTP 401 dan kode `42501`.
+
+SQL Editor mengembalikan tiga profil aktif yang terkait dengan akun Auth terkonfirmasi. Pengguna memasukkan kata sandi langsung di aplikasi dan mengonfirmasi semua akun bisa login di kedua platform.
+
+| Akun | Peran | Web | Android |
+| --- | --- | --- | --- |
+| `admin@fleetload.com` | Admin Logistik | Berhasil, konfirmasi pengguna | Berhasil, konfirmasi pengguna |
+| `petugas@fleetload.com` | Petugas Gudang | Berhasil, konfirmasi pengguna | Berhasil, konfirmasi pengguna |
+| `pengemudi@fleetload.com` | Pengemudi | Berhasil, konfirmasi pengguna | Berhasil, konfirmasi pengguna |
+
+Build Web yang disajikan di localhost merespons HTTP 200. APK yang memakai konfigurasi Supabase yang sama menampilkan layar login di emulator Android 16 API 36. Bukti login positif berasal dari pengujian manual pengguna. Rute akhir, isi navigasi per akun, serta pemulihan sesi dan pembatasan lintas akun pada Supabase aktual belum dicatat secara terpisah. Hasil tes simulasi dan RLS lokal tetap tercatat di bagian verifikasi.
+
+Pada pemeriksaan terakhir, endpoint `/auth/v1/settings` mengembalikan HTTP 200 dengan `disable_signup: false`, sehingga pendaftaran publik masih aktif. Status login anonim belum terkonfirmasi dari respons ini.
 
 ### Navigasi dan penyimpanan
 
@@ -81,7 +97,9 @@ Viewer menggunakan kamera ortografis, OrbitControls, GSAP, kompartemen truk, dan
 | `flutter build apk --debug --no-pub --target-platform android-x64` dengan define backend simulasi | Lulus. APK terpasang di `emulator-5562`, login pengemudi simulasi mencapai Beranda, dan tab Muatan membuka viewer. |
 | ADB dan `node .dart_tool/fleetload-verification/android-viewer-cdp.mjs` | Lulus. WebView debug merender WebGL 2.0 dari file aset. Tombol preset dan animasi mengirim pesan yang benar. Rotasi sentuh dan simulasi cubit mengubah render kanvas. Bukti visual ada di `build/android-verification/fleetload-viewer-android.png`. |
 | `flutter build apk --debug --no-pub` | Lulus. APK debug standar untuk arm64-v8a, armeabi-v7a, dan x86_64 tersedia di `build/app/outputs/flutter-apk/app-debug.apk`. APK dipasang dan menjalani cold start yang berhasil pada Android 16 API 36. Tanpa konfigurasi Supabase, aplikasi menampilkan layar konfigurasi. |
-| Permintaan baca `GET /auth/v1/settings` dengan publishable key lokal | HTTP 200 dari proyek Supabase FleetLoad. Pendaftaran publik masih aktif. |
+| Permintaan baca `GET /auth/v1/settings` dengan publishable key lokal | HTTP 200 dari proyek aktual. Pendaftaran publik masih aktif. |
+| Permintaan anonim ke REST API `profiles` setelah migrasi | HTTP 401 dengan kode `42501`. Akses baca anonim ditolak. |
+| Uji login manual akun demo pada Web dan Android | Admin Logistik, Petugas Gudang, dan Pengemudi berhasil login menurut konfirmasi pengguna. |
 | `POST /auth/v1/token?grant_type=password` dengan kredensial probe yang sengaja salah | Proyek Supabase aktual mengembalikan HTTP 400 dengan kode `invalid_credentials`. APK yang memakai konfigurasi proyek aktual juga menampilkan pesan kredensial salah. |
 | `flutter build web --no-pub --no-web-resources-cdn --dart-define-from-file=.env` | Build Web berhasil menggunakan konfigurasi proyek Supabase aktual. |
 | `flutter build apk --debug --no-pub --dart-define-from-file=.env` | Build APK debug berhasil menggunakan konfigurasi proyek Supabase aktual. APK terpasang di emulator dan menampilkan halaman login. Bundel viewer di APK identik dengan bundel yang telah diuji di emulator. |
@@ -95,14 +113,14 @@ Viewer menggunakan kamera ortografis, OrbitControls, GSAP, kompartemen truk, dan
 | AC-2.1-03 | PASS | Build Web berjalan di Chrome, dengan pesan konfigurasi yang sesuai ketika klien belum diisi. |
 | AC-2.1-04 | PASS | AVD Pixel 7 Android 16 API 36 terdeteksi di Flutter. APK standar terpasang dan berhasil cold start. |
 | AC-2.1-05 | PASS | Endpoint Auth proyek Supabase merespons HTTP 200 menggunakan URL dan publishable key dari konfigurasi lokal. |
-| AC-2.1-06 | BLOCKED | Login admin lulus pada tes simulasi. Login akun demo pada proyek Supabase belum terverifikasi. |
-| AC-2.1-07 | BLOCKED | Login petugas gudang lulus pada tes simulasi. Login akun demo pada proyek Supabase belum terverifikasi. |
-| AC-2.1-08 | BLOCKED | Login pengemudi lulus dengan backend simulasi di Chrome dan emulator Android. Login akun demo pada proyek Supabase belum terverifikasi. |
+| AC-2.1-06 | PASS | Pengguna mengonfirmasi login Admin Logistik berhasil di Web dan Android menggunakan Supabase aktual. |
+| AC-2.1-07 | PASS | Pengguna mengonfirmasi login Petugas Gudang berhasil di Web dan Android menggunakan Supabase aktual. |
+| AC-2.1-08 | PASS | Pengguna mengonfirmasi login Pengemudi berhasil di Web dan Android menggunakan Supabase aktual. |
 | AC-2.1-09 | PASS | Tes Flutter dan Chrome simulasi menampilkan pesan kredensial salah. Supabase aktual juga mengembalikan HTTP 400 dengan kode `invalid_credentials` pada tes API. |
 | AC-2.1-10 | PASS | Tes akun nonaktif menolak rute operasional. RLS lokal juga menolak perubahan profil oleh akun nonaktif. |
 | AC-2.1-11 | PASS | Guard dan Chrome simulasi mengarahkan tautan terlindungi ke login. |
 | AC-2.1-12 | PASS | Tes guard dan widget untuk ketiga peran menolak rute lintas peran. |
-| AC-2.1-13 | PASS | Tes migrasi PostgreSQL lokal menolak perubahan `role` dan `is_active` oleh akun terautentikasi. |
+| AC-2.1-13 | PASS | Tes PostgreSQL lokal menolak perubahan `role` dan `is_active`. Katalog Supabase aktual mengonfirmasi kedua kolom tidak dapat diubah oleh `authenticated`. |
 | AC-2.1-14 | PASS | Tes Flutter dan penyegaran di Chrome dengan backend simulasi memulihkan sesi. |
 | AC-2.1-15 | PASS | Tes Flutter dan Chrome simulasi memverifikasi logout serta penolakan akses berikutnya. |
 | AC-2.1-16 | PASS | Tes widget memeriksa lima tab untuk setiap peran. |
@@ -123,6 +141,459 @@ Flutter 3.50 menandai impor Material lama sebagai deprecated. Implementasi beral
 
 Cabang `fitur/project-setup-auth` melacak `origin/fitur/project-setup-auth`. Commit dasar verifikasi akhir adalah `a3d374a` oleh FiqryF dengan pesan *Add initial web files for FleetLoad application*. Template konfigurasi sudah dipulihkan sesuai instruksi verifikasi akhir. Berkas `.env` dan `.env.demo.local` diabaikan Git. Tidak ada push atau merge selama verifikasi ini.
 
-Untuk menutup Phase 2.1, nonaktifkan pendaftaran publik, pastikan login anonim dinonaktifkan, lalu jalankan migrasi profil di Supabase SQL Editor. Buat dan konfirmasi tiga akun demo melalui dashboard, lalu isi profil mengikuti README. Verifikasi login setiap akun, pembatasan lintas peran, perubahan profil yang diizinkan, perlindungan perubahan peran dan status akun, pemulihan sesi, serta logout pada proyek aktual. Verifikasi ini menunggu penyelesaian langkah administratif di Supabase. Tes positif Web dan Android dengan akun nyata belum dapat dijalankan. Pemeriksaan lintas akun dan pembatasan kolom lulus di PostgreSQL lokal, sedangkan pemeriksaan RLS terhadap proyek Supabase belum dapat dijalankan.
+Untuk menutup Phase 2.1, nonaktifkan pendaftaran publik pada proyek Supabase dan pastikan login anonim dinonaktifkan. Catat hasil uji rute akhir, pemulihan sesi, logout, dan pembatasan lintas akun pada proyek aktual apabila dilakukan. Phase 2.2 belum dimulai.
 
 Konten historis Phase 1 belum tersedia di laporan ini dan menunggu konsolidasi ke berkas yang sama. Phase 2.2 memerlukan persetujuan pengguna.
+
+## Fondasi UI dan Redesign
+
+### Arah visual
+
+Tangkapan layar referensi logistik menjadi acuan untuk ruang putih, huruf sans-serif yang tegas, garis tipis, dan aksen merah pada kendaraan. FleetLoad menerapkannya pada layar operasional berbahasa Indonesia. Berkas wireframe Stitch tidak ditemukan di workspace saat audit.
+
+| Token | Nilai atau penggunaan |
+| --- | --- |
+| Aksen utama dan gelap | `#A52D26` dan `#81221D` |
+| Latar dan permukaan | `#F5F5F3`, `#FFFFFF`, `#EBEBE8` |
+| Teks dan garis | `#161616`, `#62625E`, `#E0E0DC` |
+| Status | Hijau `#43845B`, amber `#D59A37`, merah `#C33E35` |
+| Tipografi | Manrope Bold untuk judul, Inter lokal untuk teks, formulir, dan navigasi. Kartu metrik mendukung angka tabular. |
+| Spasi dan radius | Skala spasi 4–40 px logis, radius kontrol 7 px dan panel 10 px. |
+
+Ilustrasi depot dan truk dibuat dengan ImageGen bawaan, lalu dibundel sebagai [logistics-yard.jpg](assets/images/logistics-yard.jpg) untuk Web dan Android. Viewer Three.js memakai badan truk netral dengan aksen merah dan kotak yang dibedakan berdasarkan warna.
+
+<details>
+<summary>Prompt ilustrasi</summary>
+
+Stylized concept illustration for FleetLoad's operational Flutter login and dashboard. Render a premium isometric clay logistics yard as a horizontal editorial art asset, without any interface or typography. A simplified but realistic white modern semi-truck with a deep brick-red (#A52D26) ribbed container, small off-white warehouse loading docks, a few neatly stacked pale crates and minimal painted road lane lines. Elevated three-quarter orthographic camera, soft daylight and subtle shadows, crisp molded architectural detail, warm off-white #F5F5F3 ground extending to every edge, muted grays, red trailer is the only saturated thing. Composition: center-right focus, truck facing lower left, leave a little calm space at top and edges, objects fit comfortably in center horizontal band for responsive wide cropping. No logos, safety text, lettering, people, UI, or gradients. Original composition.
+
+</details>
+
+### Komponen dan halaman
+
+- Tema bersama menyediakan tombol, input, dialog, bottom sheet, dan pola warna status. Komponen Flutter menyediakan merek, panel, pencarian, kartu armada, muatan, metrik, serta kondisi memuat, kosong, dan error.
+- Login memakai ilustrasi di atas formulir pada ponsel dan dua kolom pada desktop. Profil memisahkan informasi akun dan perubahan kata sandi, dengan layout dua kolom jika ruang cukup.
+- Beranda Admin menonjolkan ringkasan operasi dan akses modul. Beranda Petugas Gudang menampilkan urutan persiapan, alokasi, dan loading. Beranda Pengemudi menempatkan tugas perjalanan, pratinjau muatan, dan peta di depan.
+- Navigasi bawah mempertahankan lima tujuan per peran, indikator aktif, safe area, dan batas area gulir. Rute modul yang tersedia mengikuti tema baru, termasuk halaman kosong dan viewer.
+- Armada, Muatan, Loading, Distribusi, Peta dan Laporan yang masih berupa placeholder tetap ditandai dalam pengembangan. Tidak ada angka operasional buatan. Implementasi Smart Load Allocation penuh berada di luar cakupan.
+
+### Verifikasi visual dan regresi
+
+Chrome merender 17 rute dan tampilan pada setiap lebar 360, 390, 430, 768, dan 1440 px. Total 85 tangkapan layar utama diperiksa melalui lembar kontak, dengan tangkapan tambahan formulir kata sandi di ponsel. Profil sesi simulasi hanya dipakai pada build verifikasi antarmuka. Build Flutter standar memakai `.env` yang ada.
+
+- Lembar kontak lokal tersedia di `build/redesign-verification/` dengan nama `kontak-utama.png`, `kontak-admin.png`, `kontak-gudang.png`, dan `kontak-pengemudi.png`.
+- Pemeriksaan ukuran 360 px menemukan dock mengambil tinggi konten. Kontainer horizontal sekarang mengikuti tinggi anaknya. Tes widget memeriksa posisi dock dan konten pada viewport mobile dan desktop.
+- WebGL merender model pada rute Alokasi dan Muatan. Di Chrome, keempat preset, rotasi, zoom, dan animasi mengubah tampilan kanvas.
+- `flutter analyze --no-pub` bersih, 10 tes Flutter dan 2 tes viewer lulus. `npm --prefix visualization run build`, build Flutter Web, dan build APK debug berhasil.
+- APK terbaru terpasang di AVD Android 16 `FleetLoad_API_36` dan menampilkan layar login baru. Cakupan smoke test APK ini berakhir di layar login. Verifikasi ketiga sesi Supabase aktual tidak diulang.
+- Integrasi Supabase, skema basis data, dan aturan otorisasi berada di luar perubahan UI ini. Tidak ada push atau merge.
+
+## Phase 2.2.1 — UI Foundation & Design System
+
+### Checkpoint A · Disetujui pengguna
+
+Audit tampilan sebelumnya menemukan bahwa panel terang yang berulang membuat login dan ringkasan Admin kurang punya fokus visual. Referensi desktop memberi arah warna merah industri dan ilustrasi logistik miniatur. Referensi mobile memberi arah skala hero, sudut yang lebih lembut, dan susunan yang asimetris. Logo dan emblem yang diberikan pengguna menjadi identitas resmi aplikasi.
+
+Login menggunakan hero depot gelap dengan formulir terang yang terbuka. Pada ponsel, ilustrasi berada di atas formulir. Di desktop, emblem dan judul berada dalam hero di samping formulir. Dashboard Admin menggunakan hero gelap untuk ringkasan, panel merah tua untuk pintasan ke pratinjau alokasi 3D, dan daftar terbuka untuk Armada, Distribusi, dan Laporan. Status kosong dicatat sesuai keadaan aplikasi. Metrik, tracking, dan aktivitas belum ditampilkan karena sumber data operasionalnya belum tersedia.
+
+| Bagian | Implementasi |
+| --- | --- |
+| Warna | Merah industri `#A52D26`, merah tua `#76241F`, charcoal `#1C1C1C`, off-white `#F5F4F1`, putih `#FFFFFF`, garis `#E5E3DF`, soft red `#F3DFDB`, warm accent `#DCC6BD`, hijau dan amber semantik. |
+| Tipografi | Manrope untuk judul dan Inter untuk teks, label, serta formulir. |
+| Spasi dan bentuk | Skala 4–40 px logis. Radius kontrol 10 px, panel 14 px, dan hero 24 px. Elevasi overlay menggunakan token bersama. |
+| Interaksi | Umpan balik sentuh pada pintasan, transisi 180 ms pada indikator proses login, serta transisi instan saat perangkat meminta reduced motion. |
+| Identitas dan performa | [Logo lengkap](assets/images/fleetload-wordmark.png) dan [emblem](assets/images/fleetload-emblem.png) berasal dari berkas pengguna dan dibundel sebagai PNG transparan yang dioptimalkan. [Ilustrasi depot](assets/images/dispatch-night.jpg) memakai JPEG lokal sekitar 128 kB. Hero menggunakan gambar statis. |
+
+Ilustrasi depot dibuat dengan ImageGen bawaan.
+
+<details>
+<summary>Prompt ilustrasi</summary>
+
+Wide horizontal editorial 3D illustration for the dark FleetLoad dashboard and authentication visual panel. A miniature architectural logistics depot in a charcoal studio, viewed in elevated three-quarter orthographic perspective. On the right half of the frame, a premium simplified realistic porcelain-white cab truck and deep industrial-red ribbed container trailer pull diagonally toward front-left from a compact matte graphite warehouse with three bays. A handful of muted taupe crates, fine off-white loading lanes in perspective. Soft directional studio light shows vehicle surfaces sharply and leaves the background and left quarter solid dark charcoal near #1C1C1C. Mood is considered, tactile, premium. Red is limited to the trailer and subtle bay trim. No lettering, marks, logos, people, screens, interface, icons, overlays, neon, texture noise, border, or watermark. Keep the whole truck legible at narrow crop; meaningful geometry concentrated near the center-right and center vertically. Original illustration, not a screenshot.
+
+</details>
+
+### Bukti dan regresi
+
+- Login dan dashboard Admin dirender dan diperiksa masing-masing pada 360, 390, 430, 768, dan 1440 px. Bukti berada di `build/checkpoint-a/`. Judul pada perangkat sempit membungkus, dan daftar modul tetap dapat digulir tanpa tertutup dock.
+- Pintasan Admin membuka rute alokasi yang sudah ada dan WebGL merender viewer pada kelima ukuran. Bentuk dan perilaku navigasi sebelumnya dipertahankan untuk checkpoint ini.
+- `flutter analyze --no-pub` bersih dan 10 tes Flutter lulus. Build Flutter Web dan APK debug dengan konfigurasi lokal berhasil.
+- APK dipasang pada emulator Android 16 dan membuka kembali sesi Petugas Gudang yang sudah ada, termasuk wordmark baru. Pemeriksaan visual Login dan Admin menggunakan build Chrome dengan sesi uji terisolasi. Login Supabase aktual tidak diuji ulang.
+- Checkpoint B menunggu persetujuan visual. Perubahan layout halaman Gudang, Pengemudi, Armada, Muatan, dan halaman pendukung berada pada checkpoint berikutnya. Tidak ada perubahan backend, push, atau merge dalam checkpoint ini.
+
+### Checkpoint B · Dashboard dan katalog
+
+Setelah persetujuan visual Checkpoint A, logo resmi, palet, tipografi, dan aset depot lokal diterapkan pada halaman yang diminta.
+
+| Tampilan | Perubahan |
+| --- | --- |
+| Dashboard Gudang | Panel inventaris bernuansa merah muda dan urutan kerja bernomor untuk membuka Muatan, Alokasi 3D, dan Loading. |
+| Dashboard Pengemudi | Panel tugas bernuansa charcoal dan tautan ke Tugas, pratinjau Muatan, serta Peta. Tidak ada tujuan, progres, atau kendaraan yang diklaim sedang ditugaskan. |
+| Armada Admin | Hero katalog bernuansa gelap dengan status daftar kendaraan dalam pengembangan. |
+| Muatan Gudang | Hero inventaris, status daftar muatan dalam pengembangan, dan pintasan ke pratinjau Alokasi 3D. |
+| Muatan Pengemudi | Pratinjau Three.js yang sudah tersedia ditampilkan dalam panel teknis yang mengikuti tema baru. Kontrol kamera dan animasi contoh dipertahankan. |
+
+Rute dan akses per peran menggunakan konfigurasi yang sudah ada. Armada dan inventaris masih membutuhkan sumber data dan fitur pengelolaan pada fase terkait. Halaman memakai ulang dua ilustrasi depot yang sudah dibundel. Tidak ada aset jaringan atau inisialisasi WebGL tambahan untuk dekorasi.
+
+Verifikasi Chrome menggunakan sesi uji terisolasi untuk lima tampilan pada 360, 390, 430, 768, dan 1440 px. Dua puluh lima tangkapan layar diperiksa melalui lembar pratinjau di `build/checkpoint-b/lembar-pratinjau.png`. Pintasan Gudang dan Pengemudi menuju rute viewer yang benar, dan model WebGL berhasil dirender. Analisis Flutter selesai tanpa temuan, 10 tes Flutter lulus, serta build Web dan APK debug berhasil. APK terpasang dan menampilkan layar login di emulator Android 16. Login Supabase langsung tidak diuji ulang.
+
+### Checkpoint C · Audit lintas platform
+
+Chrome merender 17 tampilan pada lebar 360, 390, 430, 768, dan 1440 px. Lembar kontak mencakup 85 render utama serta tiga tangkapan tambahan formulir kata sandi. Pemeriksaan visual mencakup wordmark FleetLoad, hierarki judul, susunan hero, tata letak formulir, navigasi per peran, dan konsistensi kondisi kosong. Detail layar tersimpan lokal di [bukti Checkpoint C](build/checkpoint-c/).
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Responsivitas Web | Kelima lebar lulus tanpa error browser atau overflow Flutter yang terdeteksi. Formulir profil beralih ke dua kolom ketika ruang cukup. Viewer dan tombol kamera tetap terlihat di setiap lebar. |
+| Aksesibilitas | Label Distribusi sebelumnya terpotong pada lebar 360 px dengan skala teks 200%. Dock kini mengizinkan label membungkus dan meratakan tinggi area sentuh seluruh tab. Dua tes widget mengunci label dan target sentuh login serta keterjangkauan dock. Pada Chrome, Tab dari Email membuka fokus Kata sandi dan Enter mengirim formulir. Lima pasangan warna utama terukur 6,13:1–15,49:1. |
+| Regresi Web | Tiga peran lulus login dengan akun uji lokal, pembatasan rute, pemulihan sesi setelah reload, dan logout. Kata sandi salah menampilkan pesan yang sesuai. WebGL pada rute Alokasi dan Muatan ter-render. Empat preset kamera, putar, zoom, dan animasi mengubah kanvas. |
+| Performa Web | Pada tiga konteks Chrome baru dengan server HTTP lokal, login release dapat diinteraksikan dalam 0,82–1,57 detik, median 0,95 detik. Resource lokal tercatat 9,48 MB tanpa kompresi HTTP dan tanpa request eksternal. Bundle aplikasi 3,40 MB. Bundle viewer 597 kB dimuat saat membuka viewer dan absen pada login. |
+| Responsivitas dan aksesibilitas Android | AVD Android 16 berlebar sekitar 411 dp diperiksa dalam orientasi potret. Tombol Masuk terukur 48 dp secara vertikal. Tab dari keyboard memindahkan fokus ke kata sandi. Pada skala teks 200%, judul dashboard, dock, dan logout tetap dapat dijangkau. Beberapa label panjang membungkus di tengah kata pada dock lima kolom. [Tangkapan layar teks 200%](build/checkpoint-c/android-font-200.png). |
+| Regresi Android | APK debug terpasang dan berjalan. APK audit terisolasi memverifikasi login tiga peran, navigasi, pemulihan sesi Pengemudi setelah proses dimulai kembali, dan logout. WebView memakai WebGL 2.0. Empat tombol kamera dan animasi mengirim perintah ke viewer. Gestur seret mencapai kanvas dan gestur cubit memperbesar model. [Tangkapan layar viewer](build/checkpoint-c/android-viewer.png). |
+| Performa Android | Tiga cold launch APK debug pada emulator memakan 5,35–7,37 detik, median 5,81 detik menurut `am start -W -S`. PSS tercatat sekitar 350 MiB dan APK debug 194,58 MB. Selama sesi fixture, `gfxinfo` mencatat 41 dari 239 frame activity mengalami jank (17,15%), dengan p95 46 ms. Jank tercatat pada baseline emulator debug. Performa build release pada perangkat fisik belum diukur. |
+
+Analisis Flutter bersih, 12 tes Flutter dan 2 tes protokol viewer lulus. Build Web release dan APK debug dengan `.env` proyek berhasil. Pengukuran Web berasal dari localhost pada mesin pengujian. Audit aksesibilitas mencakup semantik, keyboard, ukuran target, kontras token terpilih, dan pembesaran teks. TalkBack dan pembaca layar desktop belum diuji langsung. Login tiga peran diuji dengan akun fixture lokal. Login ke Supabase aktual tidak diulang dalam checkpoint ini. Perubahan tersimpan di workspace tanpa push atau merge.
+
+### Tindak lanjut Checkpoint C · Performa Android
+
+Pengulangan lima cold launch APK debug sebelum perubahan pada AVD Android 16 menghasilkan median 3,66 detik (3,52–4,08 detik). Median awal 5,81 detik berasal dari sesi pengujian sebelumnya. Pada APK debug berinstrumentasi, Supabase selesai sekitar 0,38–0,41 detik setelah Dart mulai. Hive yang dibuka sesudahnya selesai sekitar 0,48–0,79 detik. Pembuatan frame Flutter pertama memerlukan tambahan 1,35–2,04 detik. Pada APK profile awal, bagian setelah Hive sampai frame pertama memerlukan 19–35 ms. Log `Choreographer` juga mencatat frame terlewat saat peluncuran. Angka `am start -W -S` mencakup waktu sebelum Dart dimulai dan sampai Activity tampil.
+
+Supabase dan Hive sekarang mulai bersamaan. Aplikasi menunggu kedua inisialisasi sebelum membuka router agar akses sesi dan cache tetap siap. Viewer mengantrikan satu render per frame, mengabaikan ukuran viewport yang sama, dan membatasi pixel ratio WebView Android ke 1,5. Antialiasing dan pixel ratio Web browser dipertahankan. Penghitungan panggilan render di Chrome menunjukkan satu render per preset kamera, dari dua sebelumnya. Pemeriksaan Chrome pada 360 dan 1440 px mencakup rute viewer ketiga peran, preset kamera, putar, zoom, dan animasi.
+
+Lima cold launch APK profile AOT per versi menghasilkan median **1,55 detik sebelum** dan **1,58 detik sesudah**. Rentangnya 1,44–1,68 dan 1,49–1,79 detik. Selisih ini belum menunjukkan percepatan startup profile. Build release berhenti di `lintVitalAnalyzeRelease` milik `webview_flutter_android` dengan `NoSuchMethodError: java.util.List.removeLast()` pada toolchain JDK 17. Build profile berhasil dan dipakai untuk pembandingan AOT pada emulator. Performa rilis di perangkat fisik belum diukur.
+
+Lima cold launch APK debug berinstrumentasi pada pembandingan mencatat median **3,85 detik sebelum** dan **4,29 detik sesudah**, dengan rentang 3,67–3,89 dan 4,17–4,54 detik. Percobaan sesudah yang terputus oleh ADB sempat mencatat 3,63–3,84 detik pada tiga pengukuran. Hasil debug bervariasi antarpercobaan. Pemangkasan urutan inisialisasi belum menghasilkan penurunan waktu launch yang terukur secara konsisten.
+
+| Benchmark viewer Android | Sebelum | Sesudah |
+| --- | ---: | ---: |
+| Panggilan render per preset kamera | 2 | 1 |
+| Resolusi buffer kanvas | 712 × 602 | 534 × 451 |
+| Jeda WebView di atas 25 ms, dari tiga animasi | 83 | 53 |
+| Durasi frame Activity p95 menurut `gfxinfo` | 53 ms | 38 ms |
+| Jank Activity menurut `gfxinfo` | 92 dari 434 frame (21,20%) | 113 dari 270 frame (41,85%) |
+
+Buffer kanvas memuat sekitar 44% lebih sedikit piksel. Pengukuran WebView mencakup tiga animasi berdurasi sekitar 1,7 detik per versi. Durasi p95 Activity dan jumlah jeda WebView membaik pada sesi ini, sedangkan proporsi jank Activity meningkat dengan jumlah frame tercatat yang berbeda. Data menunjukkan pekerjaan render berkurang dan sejumlah indikator frame membaik. Jank Activity masih perlu diverifikasi pada perangkat fisik. Baseline 17,15% di Checkpoint C berasal dari sesi fixture dengan alur berbeda. Regresi Android pada APK audit mencakup WebGL 2.0, empat tombol kamera, animasi, seret, dan gestur cubit. [Tangkapan layar viewer teroptimasi](build/android-performance/android-viewer-optimized.png).
+
+Analisis Flutter bersih, 12 tes Flutter dan 2 tes protokol viewer lulus, serta build bundle viewer dan APK debug berhasil. APK debug standar dengan `.env` proyek dipasang kembali dan membuka Activity FleetLoad. Satu cold launch smoke test tersebut tercatat 5,48 detik. Log benchmark tersimpan lokal di `build/android-performance/`. Perubahan belum di-push atau di-merge.
+
+## Phase 2.2 — Fleet & Cargo Management
+
+Phase ini mengganti pratinjau Armada dan Muatan dengan katalog operasional berbasis Supabase. Lima tujuan utama per peran dipertahankan. Admin mengakses Muatan dari ringkasan operasi. Gudang mengakses Armada dari ringkasan persiapan. Pengemudi membuka armada sendiri dari beranda dan melihat kondisi kosong Muatan hingga tersedia relasi alokasi. Viewer contoh tetap bisa dibuka secara eksplisit dari Muatan Pengemudi atau Alokasi yang sudah tersedia.
+
+### Data dan otorisasi
+
+- Migrasi [Armada dan Muatan](supabase/migrations/20261230053720_fleet_and_cargo.sql) diterapkan ke proyek pengembangan yang dikonfigurasi. Migrasi [pelepasan kendaraan](supabase/migrations/20261230054837_allow_fleet_release.sql) mengizinkan kendaraan dikeluarkan dari status sedang dipakai jika profil pengemudi dinonaktifkan secara terpisah. Penugasan baru dan perubahan ke status sedang dipakai tetap memerlukan pengemudi aktif.
+- `fleets` dan `cargos` memakai UUID, identitas unik, batas dimensi dan berat, kepemilikan dari identitas sesi, stempel waktu server, dan kolom hitungan tersimpan. Perbandingan pelat mengabaikan spasi. `fleets.assigned_driver_id` terhubung ke `profiles.id`. Kedua tabel menyimpan `created_by` dengan referensi ke profil. Muatan memakai dimensi dan berat per unit. Database menghitung volume per unit, total volume, dan total berat.
+- RLS memeriksa profil aktif dan peran dari database. Anonim tidak menerima grant tabel. Grant kolom membatasi perubahan tanggal, pemilik, identitas internal, kolom hitungan, dan status muatan. Edit atau hapus muatan oleh klien hanya bisa dilakukan ketika status menunggu. Armada sedang dipakai harus kembali tersedia sebelum dinonaktifkan atau diubah penugasannya. Armada dalam perawatan harus kembali tersedia sebelum dipakai.
+- RPC direktori memberikan nama dan ID yang dibutuhkan untuk kendaraan yang terlihat. Admin memperoleh pilihan pengemudi aktif, Gudang memperoleh nama pengemudi yang relevan dengan armada aktif, dan Pengemudi hanya memperoleh profilnya sendiri. Kebijakan akses `profiles` lama dipertahankan.
+- [Seed demo](supabase/seed.sql) menggunakan profil demo yang sudah ada. Supabase menyimpan 5 kendaraan fiktif, 10 muatan fiktif, dan 1 penugasan pengemudi. Pengulangan seed di PostgreSQL lokal mempertahankan jumlah dan baris yang sudah ada. Seed melewati pengisian bila profil demo aktif belum tersedia.
+
+| Peran | Armada | Muatan |
+| --- | --- | --- |
+| Admin Logistik | Semua armada, tambah, edit, aktivasi, nonaktivasi, dan penugasan pengemudi. | Semua muatan, tambah, serta edit dan hapus saat menunggu. |
+| Petugas Gudang | Lihat armada aktif dan kapasitasnya. | Lihat, daftarkan barang masuk, dan edit ketika menunggu. |
+| Pengemudi | Lihat kendaraan aktif yang ditugaskan dan spesifikasinya. | Akses katalog umum ditolak. Halaman Muatan menampilkan kondisi kosong karena relasi penugasan muatan belum ada. |
+
+### Antarmuka dan implementasi
+
+Katalog memakai hero, logo, ilustrasi, warna, dan tipografi yang sudah disetujui. Di bawah hero ada ringkasan, pencarian, filter, dan baris katalog ringkas. Detail, formulir, dan konfirmasi tersedia sesuai peran. Formulir menghitung volume dan berat secara langsung. Flutter mengambil hasil data dengan satu kueri berpaginasi per katalog, membagikan hasil melalui Riverpod berdasarkan akun dan peran, serta memuat ulang katalog terkait setelah mutasi. Daftar tidak menginisialisasi Three.js. Hive dan autentikasi yang sudah ada tetap digunakan.
+
+Berkas utama meliputi [repositori inventaris](lib/features/inventory/inventory_data.dart), [katalog dan detail](lib/features/inventory/inventory_screen.dart), [formulir](lib/features/inventory/inventory_form.dart), [ringkasan dashboard](lib/features/dashboard/inventory_overview.dart), serta [rute](lib/app/router/router.dart). Pengujian ditambahkan pada [Flutter](test/inventory_workflow_test.dart) dan [PostgreSQL](supabase/tests/fleet_and_cargo.sql).
+
+### Verifikasi integrasi
+
+Tes PostgreSQL lokal menjalankan migrasi, aturan profil lama, penugasan, aktivasi, pembatasan peran, duplikasi, rumus, serta pengulangan seed. Di Supabase aktual, satu transaksi pengujian memerankan ketiga profil demo untuk CRUD dan RLS lalu melakukan rollback. Pengujian HTTP menggunakan konfigurasi client yang ada dan memperoleh 401 pada akses anonim ke kedua tabel. Jumlah seed diverifikasi kembali dalam permintaan terpisah. Login aplikasi dengan kata sandi demo aktual belum diulang pada phase ini. Pengujian interaksi Flutter menggunakan fixture.
+
+Security Advisor Supabase mencatat temuan di luar modul baru pada fungsi bawaan `rls_auto_enable()` dan konfigurasi perlindungan kata sandi bocor. [Rujukan linter](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable) dan [proteksi kata sandi](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+### Hasil uji dan pemeriksaan visual
+
+- `flutter analyze --no-pub` bersih. Sebanyak 17 tes Flutter dan 2 tes protokol viewer lulus. Tes mencakup alur CRUD melalui fixture, perhitungan, filter, pencarian pelat, pengemudi, pemuatan, error, deep link per peran, dan regresi autentikasi. Uji SQL dengan profil pengemudi nonaktif membuktikan kendaraan dapat dilepas dan tidak dapat dipakai kembali dengan pengemudi tersebut.
+- Chrome merender 16 skenario masing-masing pada lebar 360, 390, 430, 768, dan 1440 px, serta satu tangkapan tambahan viewer Pengemudi. Lembar kontak diperiksa untuk dashboard, katalog, detail, formulir, konfirmasi, dan kondisi kosong Pengemudi. Tidak ada overflow atau error browser yang terdeteksi. Tautan Muatan Pengemudi membuka viewer dan tombol kembali memulihkan halaman Muatan. [Lembar kontak Armada](build/phase-2-2/kontak-armada.png) dan [lembar kontak Muatan](build/phase-2-2/kontak-muatan.png).
+- APK debug standar dipasang kembali dan membuka layar login dengan konfigurasi proyek. APK audit Android 16 dengan fixture menampilkan dashboard, katalog Armada dan Muatan, serta kedua formulir. Pintasan Admin ke Muatan dan tombol kembali ke dock Beranda lulus. [Bukti katalog Android](build/phase-2-2/android-fleet.png) dan [formulir Muatan Android](build/phase-2-2/android-cargo-form.png).
+- Build Web release, APK debug, dan APK Android release berhasil. Lint release pada JDK 17 gagal di plugin WebView dan runtime Java 21 dari ekstensi IDE tidak memiliki `jlink`. Build release kemudian berhasil memakai Microsoft OpenJDK 21 portabel dengan checksum resmi yang diverifikasi, dibatasi pada proses Gradle lokal. APK release 55,3 MB terpasang di AVD dan lulus smoke test layar login. [APK release](build/app/outputs/flutter-apk/app-release.apk), [bukti emulator](build/phase-2-2/android-release-login.png), dan [distribusi JDK](https://learn.microsoft.com/en-us/java/openjdk/download).
+
+### Acceptance criteria
+
+| Kriteria | Status | Bukti |
+| --- | --- | --- |
+| AC-01, AC-02 | PASS | Dua migrasi terdaftar di Supabase. Tabel Armada dan Muatan terisi seed dan dapat dibaca sesuai peran. |
+| AC-03, AC-04 | PASS | Constraints dan RLS diuji di PostgreSQL lokal dan proyek pengembangan. |
+| AC-05, AC-06, AC-07, AC-08 | PASS | Tes formulir dan tindakan Flutter, serta CRUD dan penugasan pada transaksi Supabase aktual. |
+| AC-09 | PASS | Pencarian nomor polisi, filter jenis, status, dan keaktifan tersedia. Pencarian pelat diuji di Flutter. |
+| AC-10, AC-11, AC-12 | PASS | Tambah, edit, dan hapus muatan menunggu diuji melalui Flutter dan SQL. |
+| AC-13 | PASS | Filter kategori dan pencarian gabungan diuji di Flutter. |
+| AC-14, AC-15 | PASS | Berat unit dan volume diuji dengan hitungan pasti di PostgreSQL dan formulir Flutter. |
+| AC-16, AC-17, AC-18 | PASS | Gudang tidak dapat mengubah kendaraan atau hapus muatan. Pengemudi hanya membaca armada penugasannya. Akses anonim dan perubahan status muatan tanpa izin ditolak. |
+| AC-19 | PASS | Data demo tersimpan dan terbaca lagi pada kueri Supabase terpisah. |
+| AC-20 | PARTIAL | Statistik mengambil katalog Supabase melalui repositori produksi. Nilai dan render dashboard diuji dengan fixture. Dashboard dengan JWT demo aktual belum diuji ulang. |
+| AC-21, AC-22, AC-23 | PASS | Lima lebar Chrome diperiksa visual. Katalog dan formulir juga dirender pada emulator Android. |
+| AC-24 | PARTIAL | Regresi autentikasi Flutter dan pembukaan login APK standar lulus. Sesi login demo aktual belum diulang pada phase ini. |
+| AC-25 | PASS | Analisis bersih dan 17 tes Flutter lulus. |
+| AC-26 | PASS | Build Web release, APK Android debug, dan APK Android release berhasil. |
+| AC-27 | PASS | Laporan kumulatif diperbarui. |
+
+**Status Phase 2.2 · PARTIAL.** Modul Armada dan Muatan diimplementasikan dan migrasi aktif di Supabase development. Data jenis kendaraan, ukuran ruang angkut, kapasitas, dan atribut muatan siap menjadi referensi pembuatan aset Blender. Verifikasi dashboard dan login dengan sesi demo aktual masih tertunda. Phase 2.3 tidak dimulai. Perubahan Git tetap lokal.
+
+
+## Phase 2.3.1 — 3D Asset Production & Blender Integration
+
+**Status Phase 2.3.1 · PASS.** Seluruh empat checkpoint (A, B, C, dan D) telah diselesaikan, divalidasi secara independen melalui re-import GLB di Blender 5.3.1, dan disetujui pengguna. Fase ini terbatas pada lingkungan produksi 3D dan pengembangan aset; integrasi runtime Three.js ke aplikasi FleetLoad belum diklaim lulus karena berada pada **Phase 2.3.3**, sedangkan algoritma Smart Load Allocation berada pada **Phase 2.3.2**.
+
+### Lingkungan dan integrasi Blender MCP
+
+| Komponen | Spesifikasi terverifikasi |
+| --- | --- |
+| Sistem operasi & perangkat keras | Windows 11 64-bit (`10.0.26200.0`), AMD64 (12 core logis), RAM 15,93 GB, NVIDIA GeForce RTX 5060 (8 GB VRAM) |
+| Blender | Blender 5.3.1 (`C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`), Python bawaan 3.13 |
+| Integrasi MCP | Plugin resmi Google Antigravity Marketplace (`antigravity-plugins-official/plugin/blender`) + server & ekstensi resmi **Blender Lab MCP v1.0.3** (`projects.blender.org/lab/blender_mcp`) |
+| Lingkungan klien MCP | Virtualenv terisolasi `C:/Users/User/.blender-mcp` (`blender-mcp==1.0.3`, `mcp==1.30.0`, 26 tools), daemon lokal `127.0.0.1:9876` (`--online-mode`) |
+| Uji asap (smoke test) | 14 langkah JSON-RPC 2.0 stdio → `blender-mcp.exe` → Blender 5.3.1 (`ENV-01`–`ENV-12` **PASS**): inspeksi scene, buat/pindah/ubah ukuran `FleetLoad_SmokeTest_Cube`, material `Mat_SmokeTest_Red`, ekspor GLB 3.888 byte, re-import terverifikasi, pembersihan total. |
+
+Konfigurasi MCP yang sudah ada (`C:/Users/User/.gemini/config/mcp_config.json`) dipertahankan tanpa perubahan.
+
+### Ringkasan Checkpoint A–D
+
+| Checkpoint | Cakupan | Status |
+| --- | --- | --- |
+| **Checkpoint A** | Setup lingkungan Blender 5.3.1 + Blender Lab MCP, uji asap 14 langkah, audit konvensi proyek, prototipe modular `box_truck` (`DEMO-F02`), 6 render preview Eevee (1280×720), validasi re-import, dan manifest awal. | **PASS · Disetujui** |
+| **Checkpoint B** | Pembangunan, ekspor GLB, validasi re-import, dan 6 render preview per kendaraan untuk 5 kategori tersisa (`pickup`, `light_duty`, `medium_duty`, `heavy_duty`, `container`) menggunakan library modular bersama [fleet_common.py](design/blender/scripts/fleet_common.py). | **PASS · Disetujui** |
+| **Checkpoint C** | 6 aset kargo GLB (`cargo_box_unit`, `cardboard_box`, `small_parcel`, `wooden_crate`, `plastic_crate`, `wooden_pallet`), 6 WebP katalog kendaraan, 4 ilustrasi kargo WebP, serta 5 environment logistik miniatur arsitektural (`.blend` + `.webp`). | **PASS · Disetujui** |
+| **Checkpoint D** | Pembersihan 16 berkas auto-backup `.blend1` di `design/blender/`, validasi independen 12/12 GLB langsung terhadap manifest, verifikasi header 15/15 WebP, audit 80/80 path, normalisasi array JSON manifest, dan handoff integrasi. | **PASS · Disetujui** |
+
+### Inventaris 6 model kendaraan
+
+Seluruh model menggunakan **12 material Principled BSDF bersama**, format **glTF 2.0 binary GLB mandiri** (tanpa Draco/Meshopt), **0 nama node generik**, **0 node wajib hilang**, dan **0 verteks intrusi** di dalam ruang muat.
+
+| `vehicle_type` | Sumber `.blend` / Runtime `.glb` | Segitiga | Ukuran GLB | Kargo nominal (cm / m) | Bounds glTF Y-up (`min` → `max`) | Node pintu / atap | Validasi |
+| --- | --- | ---: | ---: | --- | --- | --- | --- |
+| `pickup` | [pickup.blend](design/blender/vehicles/pickup.blend) / [pickup.glb](assets/models/trucks/pickup.glb) | 12.152 | 552,2 KB | 240×160×110 / 2,40×1,60×1,10 (`DEMO-F01`) | `[-0.8, 0.72, -2.1]` → `[0.8, 1.82, 0.3]` | `Door_Rear_Tailgate` (engsel bawah X), `roof_node: null` | **PASS** |
+| `box_truck` | [box_truck.blend](design/blender/vehicles/box_truck.blend) / [box_truck.glb](assets/models/trucks/box_truck.glb) | 20.716 | 899,0 KB | 430×190×195 / 4,30×1,90×1,95 (`DEMO-F02`) | `[-0.95, 0.92, -3.06]` → `[0.95, 2.87, 1.24]` | `Door_Rear_Left/Right` (Y), `Cargo_Roof` | **PASS** |
+| `light_duty` | [light_duty_truck.blend](design/blender/vehicles/light_duty_truck.blend) / [light_duty_truck.glb](assets/models/trucks/light_duty_truck.glb) | 17.512 | 816,6 KB | 490×210×220 / 4,90×2,10×2,20 (`DEMO-F03`) | `[-1.05, 0.98, -3.45]` → `[1.05, 3.18, 1.45]` | `Door_Rear_Left/Right` (Y), `Cargo_Roof` | **PASS** |
+| `medium_duty` | [medium_duty_truck.blend](design/blender/vehicles/medium_duty_truck.blend) / [medium_duty_truck.glb](assets/models/trucks/medium_duty_truck.glb) | 17.676 | 836,2 KB | 640×230×245 / 6,40×2,30×2,45 (`DEMO-F04`) | `[-1.15, 1.1, -4.35]` → `[1.15, 3.55, 2.05]` | `Door_Rear_Left/Right` (Y), `Cargo_Roof` | **PASS** |
+| `heavy_duty` | [heavy_duty_truck.blend](design/blender/vehicles/heavy_duty_truck.blend) / [heavy_duty_truck.glb](assets/models/trucks/heavy_duty_truck.glb) | 21.784 | 965,7 KB | 760×240×250 / 7,60×2,40×2,50 (nominal 6×4) | `[-1.2, 1.18, -5.15]` → `[1.2, 3.68, 2.45]` | `Door_Rear_Left/Right` (Y, 2 batang kunci), `Cargo_Roof` | **PASS** |
+| `container` | [container_truck.blend](design/blender/vehicles/container_truck.blend) / [container_truck.glb](assets/models/trucks/container_truck.glb) | 28.172 | 1.218,3 KB | 1200×235×269 / 12,00×2,35×2,69 (`DEMO-F05`) | `[-1.175, 1.26, -7.55]` → `[1.175, 3.95, 4.45]` | `Door_Rear_Left/Right` (Y, 2 batang kunci), `Cargo_Roof` | **PASS** |
+
+Total 6 GLB kendaraan: **5,16 MB** (seluruhnya jauh di bawah batas 2 MB per kendaraan dan ≤ 30.000 segitiga).
+
+### Inventaris 6 model kargo
+
+| `asset_type` | Node | Sumber `.blend` / Runtime `.glb` | Dimensi glTF (L×T×P m) | Segitiga | Material | Ukuran GLB | Recolorable |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| `cargo_box_unit` | `Cargo_Box_Unit` | [blend](design/blender/cargo/cargo_box_unit.blend) / [glb](assets/models/cargo/cargo_box_unit.glb) | `1,000 × 1,000 × 1,000` | 108 | 1 (`Mat_Cargo_Unit_Recolorable`) | 3,8 KB | **Ya** |
+| `cardboard_box` | `Cardboard_Box` | [blend](design/blender/cargo/cardboard_box.blend) / [glb](assets/models/cargo/cardboard_box.glb) | `0,423 × 0,403 × 0,606` | 244 | 4 | 11,6 KB | Tidak |
+| `small_parcel` | `Small_Parcel` | [blend](design/blender/cargo/small_parcel.blend) / [glb](assets/models/cargo/small_parcel.glb) | `0,263 × 0,183 × 0,365` | 180 | 4 | 10,2 KB | Tidak |
+| `wooden_crate` | `Wooden_Crate` | [blend](design/blender/cargo/wooden_crate.blend) / [glb](assets/models/cargo/wooden_crate.glb) | `0,606 × 0,556 × 0,806` | 1.300 | 3 | 76,7 KB | Tidak |
+| `plastic_crate` | `Plastic_Crate` | [blend](design/blender/cargo/plastic_crate.blend) / [glb](assets/models/cargo/plastic_crate.glb) | `0,400 × 0,320 × 0,600` | 924 | 2 | 54,6 KB | Tidak |
+| `wooden_pallet` | `Wooden_Pallet` | [blend](design/blender/cargo/wooden_pallet.blend) / [glb](assets/models/cargo/wooden_pallet.glb) | `1,000 × 0,150 × 1,200` | 968 | 2 | 57,0 KB | Tidak |
+
+Total 6 GLB kargo: **213,9 KB** (seluruhnya `reimport_ok: true`, tanpa Draco/Meshopt, origin tepat di pusat geometri).
+
+### Inventaris 5 environment logistik dan aset WebP statis
+
+- **Environment sumber `.blend` (`design/blender/environments/`, 5 berkas, 2,79 MB) & WebP (`assets/images/3d/environments/`, 1200×720, 195,0 KB total):** `warehouse`, `loading_dock`, `distribution_center`, `logistics_yard`, `truck_and_warehouse`.
+- **WebP katalog kendaraan (`assets/images/3d/vehicles/`, 960×540, 6 berkas, 110,6 KB total):** `pickup.webp`, `box_truck.webp`, `light_duty_truck.webp`, `medium_duty_truck.webp`, `heavy_duty_truck.webp`, `container_truck.webp`.
+- **WebP ilustrasi kargo (`assets/images/3d/cargo/`, 960×640, 4 berkas, 58,9 KB total):** `cardboard_boxes.webp`, `crates.webp`, `parcels.webp`, `pallets.webp` (sumber scene [cargo_illustrations.blend](design/blender/cargo/cargo_illustrations.blend)).
+- **Preview teknis PNG (`design/asset-specs/preview/`):** 36 berkas (6 sudut per kendaraan: eksterior perspektif, cutaway perspektif, atas, kiri, kanan, belakang; 33,01 MB).
+- Seluruh ilustrasi WebP diverifikasi bebas teks/label tertanam, lolos pemeriksaan header biner `RIFF....WEBP` (15/15 valid), dan masing-masing di bawah 100 KB.
+
+### Spesifikasi teknis dan asset manifest
+
+- **Kontrak integrasi mesin:** [vehicle_manifest.json](design/asset-specs/vehicle_manifest.json) (`manifest_version: "1.0.0"`, `checkpoint: "D"`, 80/80 path unik terverifikasi ada di disk). Rujukan skema `unit_conversion.reference_schema` diselaraskan ke migrasi aktual `supabase/migrations/20261230053720_fleet_and_cargo.sql`.
+- **Konvensi koordinat:** Blender Z-up (`X` lebar: `+X` kiri / `-X` kanan, `Y` panjang: `-Y` depan / `+Y` belakang, `Z` tinggi: `0,0` lantai) → ekspor glTF Y-up (`X` lebar: `+X` kiri / `-X` kanan, `Y` tinggi: `0,0` lantai, `Z` panjang: `+Z` depan / `-Z` belakang).
+- **Konversi satuan:** `meters = centimeters / 100` (database Supabase menyimpan cm, Blender/glTF memakai meter).
+- **Hierarki modular standar:** `Truck_Root` → `Cab_Group`, `Chassis_Group`, `Wheels_Group`, `Cargo_Compartment_Group` (`Cargo_Floor`, `Cargo_Wall_Left`, `Cargo_Wall_Right`, `Cargo_Wall_Front`, `Cargo_Roof` kecuali `pickup`, `Door_Rear_Left`/`Door_Rear_Right` atau `Door_Rear_Tailgate`), dan `Attachment_Points` (`Cargo_Origin`, `Cargo_Max`, `Cargo_Center`, `Cargo_Entry`, `Rear_Door_Pivot_*`).
+- **Strategi resizing non-deforming:** Tidak menskalakan `Truck_Root` secara non-uniform; hanya komponen `Cargo_Compartment_Group` dan node batas kargo yang disesuaikan dari bidang bulkhead depan dan lantai kargo agar kabin dan roda tidak terdistorsi.
+- **Identitas visual & tekstur:** Atlas branding [fleetload_branding_atlas.png](design/blender/textures/fleetload_branding_atlas.png) (`1024×512`) dari logo/emblem resmi tanpa mengubah berkas asli di `assets/images/`.
+
+### Bukti validasi
+
+- Re-import independen seluruh 12 GLB (6 truk + 6 kargo) melalui Blender 5.3.1 menghasilkan `all_12_glbs_pass: true`, paritas ukuran byte/segitiga/material/bounds 100% cocok dengan `vehicle_manifest.json`, `0` ekstensi kompresi wajib, dan `0` verteks intrusi di dalam volume kargo.
+- Berkas laporan validasi per aset tersimpan di `design/asset-specs/*_validation.json` (7 berkas + `vehicle_manifest.json`).
+- Audit visual dilakukan pada seluruh 36 preview PNG kendaraan, 4 WebP kargo, 5 WebP environment, dan contoh WebP kendaraan. Perbaikan selama QA meliputi margin framing kamera, detail velg/lug nut/ventilasi, penyesuaian bumper depan, penghapusan z-fighting bulkhead depan, pemotongan overhang rel bak pickup, penggeseran knalpot `heavy_duty`, perataan batas `plastic_crate`, perbaikan tumpang tindih `crates.webp`, konversi WebP tanpa double AgX, dan rangka dock berongga berbayang agar pintu roll-up dan jendela terbaca jelas.
+- Verifikasi batas repositori selama Phase 2.3.1 mengonfirmasi seluruh perubahan aset hanya berada di `design/`, `assets/models/`, dan `assets/images/3d/`; empat aset asli di `assets/images/` tetap utuh.
+
+### Acceptance criteria Phase 2.3.1 (`AC-01` – `AC-22`)
+
+| ID | Kriteria | Status | Bukti |
+| --- | --- | --- | --- |
+| `AC-01` | Lingkungan produksi Blender berfungsi | **PASS** | Blender 5.3.1 terverifikasi pada Windows 11 AMD64 / RTX 5060 |
+| `AC-02` | Integrasi MCP terverifikasi | **PASS** | Blender Lab MCP v1.0.3 (`blender_blender`, 26 tools, smoke test 14 langkah) |
+| `AC-03` | Enam model kendaraan selesai | **PASS** | `pickup`, `box_truck`, `light_duty`, `medium_duty`, `heavy_duty`, `container` |
+| `AC-04` | Berkas sumber `.blend` tersedia | **PASS** | 6 kendaraan + 7 kargo + 5 environment (tanpa `.blend1`) |
+| `AC-05` | Berkas runtime GLB tersedia | **PASS** | 6 GLB truk + 6 GLB kargo terverifikasi |
+| `AC-06` | Identitas visual kendaraan konsisten | **PASS** | Kabin putih porselen, bodi merah industri `#A52D26`, sasis charcoal, logo/emblem resmi |
+| `AC-07` | Mesh dinding kompartemen independen | **PASS** | `Cargo_Floor`, `Cargo_Wall_Left/Right/Front`, `Cargo_Roof` (tertutup), pintu terpisah |
+| `AC-08` | Batas ruang kargo akurat | **PASS** | Cocok dengan seed Supabase; `0` verteks intrusi di 6 truk |
+| `AC-09` | Konvensi koordinat dapat diprediksi | **PASS** | Blender Z-up (`-Y` depan) → glTF Y-up (`+Z` depan, `-Z` belakang, `+X` kiri, `-X` kanan) |
+| `AC-10` | Node attachment kargo tersedia | **PASS** | `Cargo_Origin`, `Cargo_Max`, `Cargo_Center`, `Cargo_Entry`, `Rear_Door_Pivot_*` |
+| `AC-11` | Kualitas material ekspor terverifikasi | **PASS** | 12 material Principled BSDF per truk lolos re-import |
+| `AC-12` | Aset kotak kargo unit dibuat | **PASS** | `cargo_box_unit.glb` (`1×1×1 m`, origin tengah, `Mat_Cargo_Unit_Recolorable`) |
+| `AC-13` | Aset kargo pendukung dibuat | **PASS** | `cardboard_box`, `small_parcel`, `wooden_crate`, `plastic_crate`, `wooden_pallet` |
+| `AC-14` | Gambar katalog kendaraan dibuat | **PASS** | 6 WebP di `assets/images/3d/vehicles/` |
+| `AC-15` | Ilustrasi environment logistik dibuat | **PASS** | 5 WebP di `assets/images/3d/environments/` + 4 WebP kargo |
+| `AC-16` | Statistik aset tercatat | **PASS** | Segitiga, verteks, material, ukuran, dan dimensi terukur pada JSON validasi dan manifest |
+| `AC-17` | Manifest mesin lengkap | **PASS** | `design/asset-specs/vehicle_manifest.json` (`1.0.0`, `checkpoint: "D"`) |
+| `AC-18` | Path aset terverifikasi | **PASS** | 80/80 path unik ditemukan di disk |
+| `AC-19` | Validasi ekspor & re-import selesai | **PASS** | 12/12 GLB lolos re-import di Blender 5.3.1 (`parity_ok: true`) |
+| `AC-20` | Handoff integrasi teknis disiapkan | **PASS** | Kontrak, strategi resizing, dan catatan kompatibilitas dicatat pada bagian ini |
+| `AC-21` | Aplikasi di luar folder aset tidak diubah saat Phase 2.3.1 | **PASS** | Audit `git status --short` hanya mencatat `design/`, `assets/models/`, dan `assets/images/3d/` dari Phase 2.3.1 |
+| `AC-22` | Siap untuk integrasi runtime Phase 2.3.3 | **PASS** | GLB standar tanpa decoder tambahan; belum diklaim terintegrasi di viewer Three.js |
+
+### Keterbatasan yang diketahui dan catatan kompatibilitas Phase 2.3.3
+
+- Tidak ada klip animasi tertanam (baked) pada GLB; pembukaan pintu belakang (`Y` pada truk tertutup, `X` pada `pickup`) dan pergerakan kargo akan dianimasikan secara dinamis oleh Three.js + GSAP pada Phase 2.3.3.
+- Dimensi kendaraan merupakan representasi nominal kategori (bukan CAD resmi pabrikan). Kategori `heavy_duty` belum memiliki baris demo pada `supabase/seed.sql`.
+- Interior kabin (kursi/dasbor) disederhanakan di balik kaca gelap demi menjaga anggaran poligon mobile.
+- Pelat wordmark samping menggunakan latar off-white opak (`4:1`) untuk menghindari artefak alpha-sorting WebGL; penskalaan sumbu Z ekstrem pada dinding samping akan meregangkan pelat kecuali dipisahkan sebagai node terpisah di Three.js.
+- **Catatan integrasi runtime (Phase 2.3.3):** `pubspec.yaml` saat ini belum mendaftarkan `assets/models/` dan `assets/images/3d/`; WebView Android (`file://`) dan iframe Web (`sandbox="allow-scripts"`) saat ini hanya memuat bundel statis `visualization/bundle/index.html`, sehingga pemuatan GLB nanti sebaiknya melalui bridge biner Flutter (`rootBundle.load` → `GLTFLoader.parse`) atau skema origin yang didukung. Preset kamera pada `visualization/src/protocol.ts` juga perlu diselaraskan ke orientasi glTF Y-up (`+Z` depan, `-Z` belakang).
+
+
+---
+
+## Phase 2.3.2 — Smart Load Allocation Algorithm (Selesai dengan Catatan Migrasi Remote)
+
+Tanggal penyelesaian: 30 Desember 2026  
+Status fase: **PARTIAL (siap operasional lokal & build rilis; migrasi `20261230070000_load_allocations.sql` teruji penuh di PostgreSQL lokal PGlite, belum diterapkan ke instance remote Supabase karena Supabase CLI / kredensial DB tidak tersedia pada lingkungan ini)**
+
+### Ringkasan implementasi
+
+Phase 2.3.2 mengimplementasikan inti algoritma alokasi muatan 3D deterministik, skema reservasi & konfirmasi transaksional PostgreSQL, antarmuka perencanaan alokasi berbasis peran, riwayat alokasi, tampilan baca-saja pengemudi, serta kontrak JSON integrasi untuk Phase 2.3.3. Aset Blender yang telah disetujui pada Phase 2.3.1 tidak dimodifikasi, dan rendering GLB penuh / animasi Three.js tetap menjadi cakupan Phase 2.3.3.
+
+### Algoritma & strategi penempatan
+
+- **Metode:** *Deterministic 3D Bin Packing* berbasis **Extreme Point Heuristic** (`ep-3d-v1.0.0`) dalam Dart murni (`lib/features/allocation/domain/`). Heuristik ini adalah metode pendekatan (*approximate*), **bukan** klaim optimasi global matematis atau kepatuhan keselamatan jalan tersertifikasi.
+- **Konvensi koordinat internal (integer sentimeter):**
+  - `X`: lebar ruang angkut `[0, W]` (`floor(cargo_width_cm)`)
+  - `Y`: tinggi ruang angkut `[0, H]` (`floor(cargo_height_cm)`)
+  - `Z`: panjang ruang angkut `[0, L]` (`0` = dinding depan, `L` = pintu belakang)
+  - Origin berada di sudut minimum `(0, 0, 0)`; dimensi muatan menggunakan `ceil()` konservatif dan berat menggunakan integer sentigram (`0.01 kg`) untuk menghilangkan *floating-point drift*.
+- **Strategi pengurutan (4 evaluasi deterministik):**
+  1. Luas alas + bobot (non-pecah belah & dapat ditumpuk terlebih dahulu)
+  2. Volume + tinggi
+  3. Bobot + luas alas
+  4. Dimensi maksimum + volume  
+  Tie-breaking stabil berdasarkan `(cargo_id, cargo_unit_index)`; hasil terbaik dipilih berdasarkan `(jumlah teralokasi, volume cm³, berat cg, -maxZUsed)`.
+- **Aturan orientasi:**
+  - `allow_rotation = false`: hanya `WHL` (asli).
+  - `allow_rotation = true` & `is_fragile = true`: hanya rotasi tegak (*yaw*) `WHL`, `LHW` (dideduplikasi bila `W == L`).
+  - `allow_rotation = true` & `is_fragile = false`: seluruh 6 permutasi ortogonal unik.
+- **Validasi fisika/geometri konservatif:**
+  - Deteksi tabrakan AABB 3D ketat (kontak antar permukaan diperbolehkan).
+  - Barang pecah belah (`is_fragile`) atau non-tumpuk (`!is_stackable`) dilarang menopang muatan lain.
+  - Penopang alas penuh (*full-footprint support*) berbasis luas irisan `XZ` eksak (mendukung penopang tunggal maupun multi-permukaan yang rata di atas `Y` yang sama).
+  - Model penopang bersifat geometris konservatif, **bukan** simulasi stabilitas fisik penuh atau distribusi beban gandar.
+- **Urutan muat (`loading_order`):** pengurutan topologis Kahn di atas DAG dependensi penopang (`supporter -> supported`), diprioritaskan dari `Y` terendah, `Z` terdalam (dinding depan), `X` terkecil, lalu `placement_id`.
+- **Eksekusi di luar frame kritis UI:** conditional export `allocation_runner.dart` menggunakan `Isolate.run` pada Android/VM native dan *cooperative async yielding* pada Web (`allocation_runner_web.dart`), dengan batas `kMaxAllocationUnits = 500`.
+
+### Kode alasan muatan tidak teralokasi
+
+- `INVALID_DIMENSIONS`, `INVALID_WEIGHT`, `CARGO_TOO_LARGE`, `PAYLOAD_LIMIT`, `INSUFFICIENT_SPACE`, `NO_VALID_ORIENTATION`, `STACKING_RESTRICTION`, `SUPPORT_RESTRICTION`, `NO_FEASIBLE_PLACEMENT`.
+
+### Skema database, reservasi parsial, & transaksi konfirmasi
+
+Migrasi baru: `supabase/migrations/20261230070000_load_allocations.sql`
+
+- Tabel baru:
+  - `public.load_allocations` (`draft`, `confirmed`, `cancelled`, snapshot dimensi armada & payload, kode unik `AL-00001`, indeks unik parsial `load_allocations_one_confirmed_per_fleet`).
+  - `public.load_allocation_items` (penempatan cm integer, orientasi, snapshot muatan, `loading_order` kontigu `1..N`).
+  - `public.load_allocation_unallocated` (unit gagal alokasi beserta `reason_code` dan `reason_message`).
+  - `public.cargo_reservations` (`active` / `released`, mendukung reservasi parsial per alokasi).
+- Trigger pengaman `cargos_guard_reservations`: menolak penghapusan muatan bereservasi, menolak penurunan `quantity` di bawah total reservasi aktif, serta menolak perubahan dimensi/berat/flag fisik pada muatan yang sedang tereservasi. Muatan parsial tetap berstatus `pending` hingga seluruh kuantitas tereservasi penuh (baru berubah menjadi `allocated`).
+- Keamanan & RLS:
+  - Seluruh hak `INSERT`/`UPDATE`/`DELETE` langsung dicabut dari `public`, `anon`, dan `authenticated`.
+  - Seluruh mutasi wajib melewati RPC `SECURITY DEFINER` (`set search_path = ''`):
+    - `save_load_allocation_draft(...)` (tidak membuat reservasi)
+    - `confirm_load_allocation(...)` (mengunci baris armada & muatan `FOR UPDATE`, membaca dimensi/berat/flag dari DB, memvalidasi ulang batas ruang, payload, tabrakan AABB, orientasi, aturan fragile/non-tumpuk, penopang penuh multi-permukaan, `loading_order`, dan kuota reservasi secara atomik)
+    - `cancel_load_allocation(...)` (melepas reservasi dan mengembalikan `cargos.status = 'pending'` secara atomik)
+    - `cargo_active_reservations()` (khusus `admin` dan `warehouse_staff`).
+  - **RBAC:** `admin` dan `warehouse_staff` mengelola alokasi & riwayat (`warehouse_staff` tetap tidak dapat mengubah master `fleets`); `driver` hanya memiliki akses `SELECT` ke `load_allocations` berstatus `confirmed` dan `load_allocation_items` milik kendaraan yang ditugaskan kepadanya.
+
+### Antarmuka & rute
+
+- Tab utama `alokasi` untuk `admin` dan `warehouse_staff` sekarang membuka `AllocationScreen` (5 langkah mobile-first: Pilih armada → Pilih muatan & kuantitas parsial → Hitung alokasi 3D → Tinjau hasil, urutan muat, alasan tidak teralokasi, & slot kontrak 3D → Simpan draft / Konfirmasi / Batalkan) dengan tab **Riwayat Alokasi**.
+- Tab sekunder `visualisasi` ditambahkan untuk `admin` dan `warehouse_staff` (selain `driver`) agar Viewer PoC 3D tetap dapat diakses tanpa memalsukan geometri PoC sebagai hasil alokasi nyata.
+- Tab utama `muatan` untuk `driver` sekarang membuka `DriverAllocationScreen` (hanya baca untuk alokasi terkonfirmasi beserta urutan muat dan tombol ke `/driver/visualisasi`).
+
+### Kontrak integrasi Phase 2.3.3
+
+- Skema: `design/asset-specs/allocation_contract_schema.json` (`contract_version: "1.0.0"`).
+- Builder Dart: `lib/features/allocation/domain/allocation_viewer_contract.dart`, menyelaraskan seluruh 6 tipe kendaraan (`pickup`, `box_truck`, `light_duty`, `medium_duty`, `heavy_duty`, `container`) terhadap `design/asset-specs/vehicle_manifest.json` dan `assets/models/cargo/cargo_box_unit.glb`.
+- Rumus transformasi:
+  - `glb_size_m = [placed_width_cm / 100, placed_height_cm / 100, placed_length_cm / 100]`
+  - `glb_center_x = Cargo_Origin.x + (position_x_cm + placed_width_cm / 2) / 100`
+  - `glb_center_y = Cargo_Origin.y + (position_y_cm + placed_height_cm / 2) / 100`
+  - `glb_center_z = Cargo_Max.z - (position_z_cm + placed_length_cm / 2) / 100`
+
+### Hasil benchmark nyata (`test/allocation_benchmark_test.dart`, Medium Duty 640×230×245 cm, 8.000 kg)
+
+| Jumlah Unit | 3 Pengukuran (ms) | Rata-rata (ms) | Teralokasi | Tidak Teralokasi | Utilisasi Vol. | Utilisasi Berat | Invarian |
+|---:|---|---:|---:|---:|---:|---:|:---:|
+| 10 | `[3, 4, 3]` | **3,3 ms** | 10 | 0 | 4,99% | 2,88% | Valid |
+| 50 | `[25, 24, 20]` | **23,0 ms** | 50 | 0 | 29,60% | 15,38% | Valid |
+| 100 | `[83, 82, 80]` | **81,7 ms** | 100 | 0 | 59,20% | 30,75% | Valid |
+
+### Bukti verifikasi & build
+
+- `node .dart_tool/fleetload-verification/phase232_postgres.mjs`: **PASS** — 4 migrasi (`profiles`, `fleet_and_cargo`, `allow_fleet_release`, `load_allocations`), 3 suite tes SQL (`profiles.sql`, `fleet_and_cargo.sql`, `load_allocations.sql`), dan idempotensi `supabase/seed.sql` lolos.
+- `flutter analyze --no-pub`: **PASS** — `No issues found!` (`2.9s`).
+- `flutter test --no-pub --reporter expanded`: **PASS** — **35/35** tes lolos (17 tes regresi lama + 18 tes algoritma, benchmark, dan workflow UI alokasi).
+- `npm --prefix visualization test`: **PASS** — **2/2** tes protokol viewer lolos.
+- `flutter build web --no-pub --no-web-resources-cdn`: **PASS** (`71.1s`, termasuk *Wasm dry run succeeded*).
+- `flutter build apk --release --no-pub` (toolchain portabel JDK 21 di `.dart_tool/fleetload-verification/toolchain21/jdk-21.0.13.1+2`; `flutter config --jdk-dir` dikembalikan ke JDK 17 setelah build): **PASS** (`75.9s`, `build\app\outputs\flutter-apk\app-release.apk`, **56.3 MB**).
+
+### File yang dibuat / diubah pada Phase 2.3.2
+
+- Baru: `lib/features/allocation/domain/{allocation_models,packing_validator,loading_sequence,extreme_point_packer,allocation_runner,allocation_runner_io,allocation_runner_web,allocation_viewer_contract}.dart`
+- Baru: `lib/features/allocation/data/allocation_repository.dart`
+- Baru: `lib/features/allocation/presentation/{allocation_screen,driver_allocation_screen}.dart`
+- Baru: `design/asset-specs/allocation_contract_schema.json`
+- Baru: `supabase/migrations/20261230070000_load_allocations.sql`, `supabase/tests/load_allocations.sql`
+- Baru: `test/{allocation_algorithm_test,allocation_benchmark_test,allocation_workflow_test}.dart`, `test/support/allocation_fixture.dart`
+- Baru: `.dart_tool/fleetload-verification/phase232_postgres.mjs` (harness lokal)
+- Diubah: `lib/app/router/role_routes.dart`, `lib/features/dashboard/role_page.dart`, `FLEETLOAD_PROJECT_REPORT.md`
+
+### Kriteria penerimaan Phase 2.3.2 (`AC-01`–`AC-34`)
+
+| ID | Kriteria | Status | Bukti |
+|---|---|---|---|
+| `AC-01` | Algoritma alokasi diimplementasikan | **PASS** | `extreme_point_packer.dart` (`ep-3d-v1.0.0`) |
+| `AC-02` | Hasil deterministik terverifikasi | **PASS** | Tes serialisasi identik pada `allocation_algorithm_test.dart` |
+| `AC-03` | Pemilihan kendaraan bekerja | **PASS** | Step 01 `AllocationScreen` + `allocation_workflow_test.dart` |
+| `AC-04` | Pemilihan muatan & kuantitas bekerja | **PASS** | Step 02 pencarian, kategori, & kuantitas parsial |
+| `AC-05` | Validasi dimensi bekerja | **PASS** | Tes `INVALID_DIMENSIONS`, `CARGO_TOO_LARGE`, `ceil/floor` |
+| `AC-06` | Validasi daya angkut bekerja | **PASS** | Tes `PAYLOAD_LIMIT` & validasi server SQL |
+| `AC-07` | Pencegahan tabrakan bekerja | **PASS** | AABB 3D ketat di Dart & PL/pgSQL |
+| `AC-08` | Aturan rotasi bekerja | **PASS** | Tes `allowRotation`, dedup kubus, & tegak fragile |
+| `AC-09` | Pembatasan barang pecah belah bekerja | **PASS** | Dart & SQL menolak penumpukan di atas fragile & miring |
+| `AC-10` | Pembatasan stackability bekerja | **PASS** | Tes `STACKING_RESTRICTION` di Dart & SQL |
+| `AC-11` | Validasi penopang bekerja | **PASS** | Penopang penuh tunggal & multi-permukaan di Dart & SQL |
+| `AC-12` | Urutan muat dihasilkan | **PASS** | Kahn DAG topologis di `loading_sequence.dart` & cek SQL |
+| `AC-13` | Alokasi parsial didukung | **PASS** | Reservasi parsial 7/10 → `pending`, 3/10 → `allocated` |
+| `AC-14` | Alasan tidak teralokasi tersedia | **PASS** | 9 kode alasan + UI `Muatan tidak teralokasi` |
+| `AC-15` | Utilisasi volume akurat | **PASS** | Uji exact-fit 100%, multi-box 100%, parsial |
+| `AC-16` | Utilisasi berat akurat | **PASS** | Integer sentigram (`0.01 kg`) diuji di Dart & SQL |
+| `AC-17` | Skema database alokasi bekerja | **PARTIAL** | Teruji 100% di PGlite lokal; belum di-push ke Supabase remote |
+| `AC-18` | Persistensi draft bekerja | **PASS** | RPC `save_load_allocation_draft` (SQL) + widget test |
+| `AC-19` | Konfirmasi transaksional bekerja | **PARTIAL** | RPC `confirm_load_allocation` teruji di PGlite lokal; belum diterapkan ke Supabase remote |
+| `AC-20` | Reservasi duplikat ditolak | **PASS** | Indeks unik parsial armada & cek `cargo_reservations` |
+| `AC-21` | Izin Admin bekerja | **PASS** | Diuji pada SQL RLS/RPC & widget test |
+| `AC-22` | Izin Gudang bekerja | **PASS** | Diuji pada SQL RLS/RPC & widget test |
+| `AC-23` | Izin baca-saja Pengemudi bekerja | **PASS** | `DriverAllocationScreen` & isolasi SQL RLS |
+| `AC-24` | Operasi DB tidak sah ditolak | **PASS** | `42501` pada mutasi langsung & RPC oleh pengemudi/anon |
+| `AC-25` | Validasi penempatan sisi server bekerja | **PASS** | 8 kasus penempatan invalid ditolak di `load_allocations.sql` |
+| `AC-26` | Riwayat alokasi bekerja | **PASS** | Filter status, buka ulang detail, & pembatalan |
+| `AC-27` | UI yang disetujui dipertahankan | **PASS** | `FleetColors`, `Manrope`/`Inter`, hero asimetris, dock peran |
+| `AC-28` | Responsivitas mobile & desktop terverifikasi | **PASS** | Widget test `390 px` & `1200 px` tanpa overflow |
+| `AC-29` | Benchmark performa dijalankan | **PASS** | 10 (`3,3 ms`), 50 (`23,0 ms`), 100 (`81,7 ms`) unit terukur |
+| `AC-30` | Regresi modul yang ada lolos | **PASS** | 17/17 tes lama Flutter + 2/2 tes viewer + SQL lama lolos |
+| `AC-31` | Analisis & tes Flutter lolos | **PASS** | `flutter analyze` 0 isu, `flutter test` 35/35 lolos |
+| `AC-32` | Build rilis Web & Android berhasil | **PASS** | `build\web` (`71.1s`) & `app-release.apk` (`56.3 MB`, `75.9s`) |
+| `AC-33` | Kontrak integrasi Three.js disiapkan | **PASS** | `allocation_contract_schema.json` + `allocation_viewer_contract.dart` |
+| `AC-34` | Laporan kumulatif diperbarui | **PASS** | Bagian Phase 2.3.2 ditambahkan ke `FLEETLOAD_PROJECT_REPORT.md` |
+
+### Keterbatasan yang diketahui & kesiapan Phase 2.3.3
+
+- **Penerapan remote Supabase:** Migrasi `supabase/migrations/20261230070000_load_allocations.sql` belum diterapkan ke database remote Supabase karena tidak ada `supabase` CLI maupun kredensial DB pada lingkungan lokal. Terapkan migrasi tersebut melalui Supabase SQL Editor atau CLI sebelum uji live end-to-end.
+- **Konkurensi paralel nyata:** Penguncian baris `FOR UPDATE` dan indeks unik parsial sudah teruji secara sekuensial pada PGlite; uji dua sesi DB paralel nyata perlu dijalankan pada instance Supabase/PostgreSQL multi-koneksi.
+- **Batasan algoritma:** Heuristik Extreme Point tidak menjamin hasil optimal global; penopang dihitung secara geometris (bukan simulasi gandar/penahanan muatan); `loading_order` memastikan dependensi penopang bebas siklus tetapi bukan simulasi lintasan penyisipan robotik.
+- **Kesiapan Phase 2.3.3:** Kontrak JSON (`1.0.0`), path GLB kendaraan/kargo, node attachment, serta rumus transformasi `(x, y, z) cm → GLB center (m)` telah siap untuk diintegrasikan ke viewer Three.js + GSAP pada fase berikutnya.

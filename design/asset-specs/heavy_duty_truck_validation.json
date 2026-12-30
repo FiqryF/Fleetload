@@ -1,0 +1,94 @@
+{
+  "slug": "heavy_duty_truck",
+  "glb_path": "c:\\Users\\User\\Documents\\Fleetload\\assets\\models\\trucks\\heavy_duty_truck.glb",
+  "glb_version": 2,
+  "file_size_bytes": 988900,
+  "total_nodes": 33,
+  "missing_required_nodes": [],
+  "generic_node_names": [],
+  "has_draco_or_meshopt": false,
+  "gltf_materials": [
+    "Mat_Cab_White",
+    "Mat_Chassis_Charcoal",
+    "Mat_Metal_Rim",
+    "Mat_Light_Amber",
+    "Mat_FleetLoad_Branding",
+    "Mat_Cargo_Red",
+    "Mat_Light_Front",
+    "Mat_Glass_Dark",
+    "Mat_Cargo_Floor",
+    "Mat_Cargo_Interior",
+    "Mat_Light_Red",
+    "Mat_Tire_Rubber"
+  ],
+  "gltf_material_count": 12,
+  "reimported_mesh_count": 21,
+  "reimported_vertex_count": 29218,
+  "reimported_triangle_count": 21784,
+  "animation_clips": [],
+  "bbox_blender_min": [
+    -1.4125,
+    -4.8659,
+    0.0
+  ],
+  "bbox_blender_max": [
+    1.4125,
+    5.258,
+    3.761
+  ],
+  "vehicle_dimensions_m": {
+    "length": 10.124,
+    "width_with_mirrors": 2.825,
+    "height": 3.761
+  },
+  "cargo_bounds_gltf": {
+    "min": [
+      -1.2,
+      1.18,
+      -5.15
+    ],
+    "max": [
+      1.2,
+      3.68,
+      2.45
+    ],
+    "measured_width_x": 2.4,
+    "measured_height_y": 2.5,
+    "measured_length_z": 7.6
+  },
+  "attachment_nodes_gltf": {
+    "Cargo_Origin": [
+      -1.2,
+      1.18,
+      -5.15
+    ],
+    "Cargo_Max": [
+      1.2,
+      3.68,
+      2.45
+    ],
+    "Cargo_Center": [
+      0.0,
+      2.43,
+      -1.35
+    ],
+    "Cargo_Entry": [
+      0.0,
+      1.18,
+      -5.15
+    ],
+    "Rear_Door_Pivot_Left": [
+      1.26,
+      2.43,
+      -5.19
+    ],
+    "Rear_Door_Pivot_Right": [
+      -1.26,
+      2.43,
+      -5.19
+    ]
+  },
+  "interior_intruding_vertex_count": 0,
+  "interior_intrusion_samples": [],
+  "reimport_ok": true
+}

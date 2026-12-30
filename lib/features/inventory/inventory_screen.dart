@@ -1,0 +1,548 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router/role_routes.dart';
+import '../../app/theme/fleet_theme.dart';
+import '../../core/widgets/dispatch_art.dart';
+import '../../core/widgets/operations_ui.dart';
+import '../../core/widgets/ui.dart';
+import '../auth/domain/profile.dart';
+import '../dashboard/catalog_preview.dart';
+import 'inventory_data.dart';
+import 'inventory_form.dart';
+
+class InventoryScreen extends ConsumerStatefulWidget {
+  const InventoryScreen({super.key, required this.scope});
+  final CatalogScope scope;
+
+  @override
+  ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+enum _RecordAction { edit, activate, deactivate, delete }
+
+class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+  String _search = '';
+  String _category = '';
+  String _status = '';
+  String _activity = '';
+  int _visible = 25;
+  bool _mutating = false;
+
+  CatalogScope get scope => widget.scope;
+  InventoryKind get kind => scope.kind;
+  IconData get _icon =>
+      kind.isFleet ? Icons.local_shipping_outlined : Icons.inventory_2_outlined;
+
+  void _refresh() => ref.invalidate(catalogProvider(scope));
+
+  void _notice(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _edit([InventoryRecord? row]) async {
+    if (_mutating ||
+        !kind.canAdd(scope.role) ||
+        (row != null && !row.canEdit(scope.role))) {
+      return;
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => InventoryForm(scope: scope, record: row),
+    );
+    if (!mounted || saved != true) return;
+    _refresh();
+    _notice('Data ${kind.item} disimpan.');
+  }
+
+  Future<void> _detail(InventoryRecord row) async {
+    if (_mutating) return;
+    final action = await showDialog<_RecordAction>(
+      context: context,
+      builder: (_) => _RecordDetail(scope: scope, row: row),
+    );
+    if (!mounted || action == null) return;
+    if (action == _RecordAction.edit) {
+      await _edit(row);
+    } else {
+      await _confirm(row, action);
+    }
+  }
+
+  Future<void> _confirm(InventoryRecord row, _RecordAction action) async {
+    if (_mutating || scope.role != UserRole.admin) return;
+    final (verb, detail) = switch (action) {
+      _RecordAction.delete => (
+        'Hapus',
+        'Muatan berstatus menunggu ini akan dihapus dari inventaris.',
+      ),
+      _RecordAction.activate => (
+        'Aktifkan',
+        'Kendaraan akan kembali terlihat pada daftar operasional.',
+      ),
+      _RecordAction.deactivate => (
+        'Nonaktifkan',
+        'Kendaraan disembunyikan dari daftar operasional. Riwayat datanya tetap tersimpan.',
+      ),
+      _RecordAction.edit => throw StateError('Edit requires a form'),
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$verb ${row.code}?'),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(verb),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => _mutating = true);
+    try {
+      final repository = ref.read(inventoryRepositoryProvider);
+      if (action == _RecordAction.delete) {
+        await repository.deleteCargo(row.id);
+      } else {
+        await repository.update(kind, row.id, {
+          'is_active': action == _RecordAction.activate,
+        });
+      }
+      if (mounted) _notice('Perubahan disimpan.');
+    } catch (error) {
+      if (mounted) _notice(inventoryError(error));
+    } finally {
+      if (mounted) {
+        _refresh();
+        setState(() => _mutating = false);
+      }
+    }
+  }
+
+  Widget _filter(
+    String label,
+    String value,
+    Map<String, String> choices,
+    ValueChanged<String> change,
+  ) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        const DropdownMenuItem(value: '', child: Text('Semua')),
+        for (final item in choices.entries)
+          DropdownMenuItem(value: item.key, child: Text(item.value)),
+      ],
+      onChanged: (value) => setState(() {
+        change(value ?? '');
+        _visible = 25;
+      }),
+    );
+  }
+
+  Widget _toolbar() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FleetSearchField(
+        label: 'Cari ${kind.item}',
+        onChanged: (value) => setState(() {
+          _search = value;
+          _visible = 25;
+        }),
+      ),
+      const SizedBox(height: FleetSpace.sm),
+      LayoutBuilder(
+        builder: (context, bounds) {
+          final filters = [
+            _filter(
+              kind.isFleet ? 'Jenis kendaraan' : 'Kategori',
+              _category,
+              kind.categories,
+              (value) => _category = value,
+            ),
+            _filter(
+              'Status',
+              _status,
+              kind.statuses,
+              (value) => _status = value,
+            ),
+            if (kind.isFleet && scope.role == UserRole.admin)
+              _filter('Keaktifan', _activity, const {
+                'active': 'Aktif',
+                'inactive': 'Nonaktif',
+              }, (value) => _activity = value),
+          ];
+          final columns = bounds.maxWidth >= 640 ? filters.length : 2;
+          return Wrap(
+            spacing: FleetSpace.sm,
+            runSpacing: FleetSpace.sm,
+            children: [
+              for (final filter in filters)
+                SizedBox(
+                  width:
+                      (bounds.maxWidth - (columns - 1) * FleetSpace.sm) /
+                      columns,
+                  child: filter,
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _results(List<InventoryRecord> all) {
+    final filtered = all
+        .where(
+          (row) =>
+              row.matches(_search) &&
+              (_category.isEmpty || _category == row.category) &&
+              (_status.isEmpty || _status == row.status) &&
+              (_activity.isEmpty || row.active == (_activity == 'active')),
+        )
+        .toList();
+    final active = all.where((row) => row.active);
+    final metrics = kind.isFleet
+        ? [
+            ('Armada aktif', active.length.toString()),
+            for (final status in fleetStatuses.entries)
+              (
+                status.value,
+                active
+                    .where((row) => row.status == status.key)
+                    .length
+                    .toString(),
+              ),
+          ]
+        : [
+            ('Total muatan', all.length.toString()),
+            (
+              'Menunggu',
+              all.where((row) => row.status == 'pending').length.toString(),
+            ),
+            (
+              'Dialokasikan',
+              all.where((row) => row.status == 'allocated').length.toString(),
+            ),
+            (
+              'Total berat',
+              '${quantityText(all.fold<num>(0, (sum, row) => sum + row.number('total_weight_kg')))} kg',
+            ),
+          ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InventoryMetrics(metrics: metrics),
+        const SizedBox(height: FleetSpace.xl),
+        _toolbar(),
+        const SizedBox(height: FleetSpace.lg),
+        Text(
+          'Daftar ${kind.item} · ${filtered.length}',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: FleetSpace.sm),
+        if (filtered.isEmpty)
+          EmptyPanel(
+            icon: _icon,
+            title: all.isEmpty ? 'Belum ada ${kind.item}' : 'Tidak ada hasil',
+            description: all.isEmpty
+                ? (scope.role == UserRole.driver
+                      ? 'Kendaraan yang ditugaskan akan muncul di sini.'
+                      : 'Daftar masih kosong.')
+                : 'Coba kata kunci atau pilihan filter lain.',
+          )
+        else ...[
+          const Divider(height: 1),
+          for (final row in filtered.take(_visible)) ...[
+            _InventoryListRow(row: row, onTap: () => _detail(row)),
+            const Divider(height: 1),
+          ],
+          if (filtered.length > _visible)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _visible += 25),
+                child: const Text('Tampilkan lebih banyak'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = ref.watch(catalogProvider(scope));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CatalogHero(
+          title: kind.isFleet
+              ? (scope.role == UserRole.driver
+                    ? 'Kendaraan saya'
+                    : 'Katalog kendaraan')
+              : 'Inventaris muatan',
+          detail: kind.isFleet
+              ? 'Spesifikasi kendaraan dan kapasitas angkut.'
+              : 'Barang masuk dan kesiapan muatan.',
+          artwork: kind.isFleet
+              ? const DispatchArt(alignment: Alignment(.75, .53))
+              : const LogisticsArtwork(alignment: Alignment(-.8, .62)),
+          dark: kind.isFleet,
+        ),
+        const SizedBox(height: FleetSpace.lg),
+        Wrap(
+          spacing: FleetSpace.sm,
+          runSpacing: FleetSpace.sm,
+          children: [
+            if (kind.canAdd(scope.role))
+              FilledButton.icon(
+                onPressed: _mutating ? null : _edit,
+                icon: const Icon(Icons.add),
+                label: Text('Tambah ${kind.item}'),
+              ),
+            OutlinedButton.icon(
+              onPressed: _mutating || query.isLoading ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Muat ulang'),
+            ),
+            if (!kind.isFleet && scope.role == UserRole.warehouse)
+              TextButton.icon(
+                onPressed: () => context.go(rolePath(scope.role, 'alokasi')),
+                icon: const Icon(Icons.view_in_ar_outlined),
+                label: const Text('Pratinjau alokasi 3D'),
+              ),
+          ],
+        ),
+        const SizedBox(height: FleetSpace.lg),
+        if (_mutating || query.isRefreshing) const LinearProgressIndicator(),
+        query.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(FleetSpace.xl),
+            child: Center(child: BusyIndicator()),
+          ),
+          error: (error, _) => InlineNotice(inventoryError(error)),
+          data: _results,
+        ),
+      ],
+    );
+  }
+}
+
+class InventoryMetrics extends StatelessWidget {
+  const InventoryMetrics({super.key, required this.metrics});
+  final List<(String, String)> metrics;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final columns = bounds.maxWidth >= 690 ? metrics.length : 2;
+      final text = Theme.of(context).textTheme;
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          color: FleetColors.alternate,
+          borderRadius: FleetRadius.panel,
+        ),
+        child: Wrap(
+          children: [
+            for (final (label, value) in metrics)
+              SizedBox(
+                width: bounds.maxWidth / columns,
+                child: Padding(
+                  padding: const EdgeInsets.all(FleetSpace.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(value, style: text.titleLarge),
+                      Text(
+                        label,
+                        style: text.labelMedium?.copyWith(
+                          color: FleetColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+FleetStatus _badge(InventoryRecord row) => FleetStatus(
+  row.kind.isFleet && !row.active
+      ? 'Nonaktif'
+      : row.kind.statuses[row.status] ?? row.status,
+  tone: row.kind.isFleet && !row.active
+      ? StatusTone.neutral
+      : switch (row.status) {
+          'available' || 'delivered' => StatusTone.success,
+          'maintenance' || 'pending' => StatusTone.warning,
+          _ => StatusTone.neutral,
+        },
+);
+
+class _InventoryListRow extends StatelessWidget {
+  const _InventoryListRow({required this.row, required this.onTap});
+  final InventoryRecord row;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFleet = row.kind.isFleet;
+    final detail = isFleet
+        ? '${row.text('license_plate')} · ${quantityText(row.number('max_payload_kg'))} kg'
+        : '${row.text('destination')} · ${row.number('quantity')} unit';
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: FleetSpace.sm,
+        vertical: FleetSpace.xs,
+      ),
+      leading: Icon(
+        isFleet ? Icons.local_shipping_outlined : Icons.inventory_2_outlined,
+        color: FleetColors.redDark,
+      ),
+      title: Text(row.name),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${row.code} · ${row.kind.categories[row.category] ?? row.category}',
+          ),
+          Text(detail),
+          const SizedBox(height: FleetSpace.xs),
+          _badge(row),
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    );
+  }
+}
+
+class _RecordDetail extends ConsumerWidget {
+  const _RecordDetail({required this.scope, required this.row});
+  final CatalogScope scope;
+  final InventoryRecord row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fleet = row.kind.isFleet;
+    final prefix = fleet ? 'cargo_' : '';
+    final measurements =
+        '${['length', 'width', 'height'].map((part) => quantityText(row.number('$prefix${part}_cm'))).join(' × ')} cm';
+    String unit(String column, String symbol, {int decimals = 2}) =>
+        '${quantityText(row.number(column), decimals: decimals)} $symbol';
+    String allowed(String key) => row.flag(key) ? 'Ya' : 'Tidak';
+    final driverId = row.driverId;
+    final String driver;
+    if (driverId == null) {
+      driver = 'Belum ditugaskan';
+    } else {
+      final directory = ref.watch(
+        driverDirectoryProvider((accountId: scope.accountId, role: scope.role)),
+      );
+      driver = directory.when(
+        data: (drivers) =>
+            drivers.where((item) => item.id == driverId).firstOrNull?.name ??
+            'Ditugaskan',
+        error: (_, _) => 'Nama pengemudi belum dapat dimuat',
+        loading: () => 'Memuat…',
+      );
+    }
+    final facts = [
+      ('Kode', row.code),
+      (
+        fleet ? 'Jenis kendaraan' : 'Kategori',
+        row.kind.categories[row.category] ?? row.category,
+      ),
+      if (fleet) ...[
+        ('Nomor polisi', row.text('license_plate')),
+        ('Ruang angkut', measurements),
+        ('Kapasitas maksimum', unit('max_payload_kg', 'kg')),
+        ('Volume ruang angkut', unit('volume_m3', 'm³', decimals: 6)),
+        ('Pengemudi', driver),
+      ] else ...[
+        ('Dimensi per unit', measurements),
+        ('Berat per unit', unit('weight_kg', 'kg')),
+        ('Jumlah', unit('quantity', 'unit')),
+        ('Total berat', unit('total_weight_kg', 'kg')),
+        ('Volume per unit', unit('unit_volume_m3', 'm³', decimals: 6)),
+        ('Total volume', unit('total_volume_m3', 'm³', decimals: 6)),
+        ('Tujuan', row.text('destination')),
+        ('Mudah pecah', allowed('is_fragile')),
+        ('Bisa ditumpuk', allowed('is_stackable')),
+        ('Boleh diputar', allowed('allow_rotation')),
+        if (row.text('description').isNotEmpty)
+          ('Deskripsi', row.text('description')),
+      ],
+    ];
+    return AlertDialog(
+      constraints: const BoxConstraints(maxWidth: 540),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      scrollable: true,
+      title: Text(row.name),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _badge(row),
+            const SizedBox(height: FleetSpace.md),
+            for (final (label, value) in facts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: FleetSpace.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: FleetColors.muted),
+                    ),
+                    Text(value),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Tutup'),
+        ),
+        if (scope.role == UserRole.admin && fleet && row.status != 'in_use')
+          OutlinedButton(
+            onPressed: () => Navigator.pop(
+              context,
+              row.active ? _RecordAction.deactivate : _RecordAction.activate,
+            ),
+            child: Text(row.active ? 'Nonaktifkan' : 'Aktifkan'),
+          ),
+        if (scope.role == UserRole.admin && !fleet && row.status == 'pending')
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, _RecordAction.delete),
+            child: const Text('Hapus'),
+          ),
+        if (row.canEdit(scope.role))
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _RecordAction.edit),
+            child: const Text('Edit'),
+          ),
+      ],
+    );
+  }
+}

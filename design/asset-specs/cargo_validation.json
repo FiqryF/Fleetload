@@ -1,0 +1,156 @@
+[
+  {
+    "asset_type": "cargo_box_unit",
+    "node_name": "Cargo_Box_Unit",
+    "model_path": "assets/models/cargo/cargo_box_unit.glb",
+    "source_blend_path": "design/blender/cargo/cargo_box_unit.blend",
+    "dimensions_m_gltf": {
+      "width_x": 1.0,
+      "height_y": 1.0,
+      "length_z": 1.0
+    },
+    "center_offset_m": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "is_runtime_recolorable": true,
+    "material_count": 1,
+    "material_names": [
+      "Mat_Cargo_Unit_Recolorable"
+    ],
+    "triangle_count": 108,
+    "file_size_bytes": 3936,
+    "reimport_ok": true
+  },
+  {
+    "asset_type": "cardboard_box",
+    "node_name": "Cardboard_Box",
+    "model_path": "assets/models/cargo/cardboard_box.glb",
+    "source_blend_path": "design/blender/cargo/cardboard_box.blend",
+    "dimensions_m_gltf": {
+      "width_x": 0.4225,
+      "height_y": 0.4025,
+      "length_z": 0.606
+    },
+    "center_offset_m": [
+      0.0012,
+      0.0012,
+      -0.0
+    ],
+    "is_runtime_recolorable": false,
+    "material_count": 4,
+    "material_names": [
+      "Mat_Cargo_Kraft",
+      "Mat_Cargo_Tape",
+      "Mat_Chassis_Charcoal",
+      "Mat_Label_OffWhite"
+    ],
+    "triangle_count": 244,
+    "file_size_bytes": 11916,
+    "reimport_ok": true
+  },
+  {
+    "asset_type": "small_parcel",
+    "node_name": "Small_Parcel",
+    "model_path": "assets/models/cargo/small_parcel.glb",
+    "source_blend_path": "design/blender/cargo/small_parcel.blend",
+    "dimensions_m_gltf": {
+      "width_x": 0.2625,
+      "height_y": 0.183,
+      "length_z": 0.365
+    },
+    "center_offset_m": [
+      -0.0012,
+      0.0015,
+      -0.0
+    ],
+    "is_runtime_recolorable": false,
+    "material_count": 4,
+    "material_names": [
+      "Mat_Cargo_Kraft",
+      "Mat_Chassis_Charcoal",
+      "Mat_Label_OffWhite",
+      "Mat_Cargo_Red"
+    ],
+    "triangle_count": 180,
+    "file_size_bytes": 10396,
+    "reimport_ok": true
+  },
+  {
+    "asset_type": "wooden_crate",
+    "node_name": "Wooden_Crate",
+    "model_path": "assets/models/cargo/wooden_crate.glb",
+    "source_blend_path": "design/blender/cargo/wooden_crate.blend",
+    "dimensions_m_gltf": {
+      "width_x": 0.606,
+      "height_y": 0.556,
+      "length_z": 0.806
+    },
+    "center_offset_m": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "is_runtime_recolorable": false,
+    "material_count": 3,
+    "material_names": [
+      "Mat_Wood_Light",
+      "Mat_Wood_Frame",
+      "Mat_Chassis_Charcoal"
+    ],
+    "triangle_count": 1300,
+    "file_size_bytes": 78528,
+    "reimport_ok": true
+  },
+  {
+    "asset_type": "plastic_crate",
+    "node_name": "Plastic_Crate",
+    "model_path": "assets/models/cargo/plastic_crate.glb",
+    "source_blend_path": "design/blender/cargo/plastic_crate.blend",
+    "dimensions_m_gltf": {
+      "width_x": 0.4,
+      "height_y": 0.32,
+      "length_z": 0.6
+    },
+    "center_offset_m": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "is_runtime_recolorable": false,
+    "material_count": 2,
+    "material_names": [
+      "Mat_Cargo_Blue",
+      "Mat_Chassis_Charcoal"
+    ],
+    "triangle_count": 924,
+    "file_size_bytes": 55912,
+    "reimport_ok": true
+  },
+  {
+    "asset_type": "wooden_pallet",
+    "node_name": "Wooden_Pallet",
+    "model_path": "assets/models/cargo/wooden_pallet.glb",
+    "source_blend_path": "design/blender/cargo/wooden_pallet.blend",
+    "dimensions_m_gltf": {
+      "width_x": 1.0,
+      "height_y": 0.15,
+      "length_z": 1.2
+    },
+    "center_offset_m": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "is_runtime_recolorable": false,
+    "material_count": 2,
+    "material_names": [
+      "Mat_Wood_Light",
+      "Mat_Wood_Frame"
+    ],
+    "triangle_count": 968,
+    "file_size_bytes": 58384,
+    "reimport_ok": true
+  }
+]

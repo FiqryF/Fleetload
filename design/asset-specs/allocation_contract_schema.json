@@ -1,0 +1,124 @@
+{
+  "contract_version": "1.0.0",
+  "phase": "2.3.2",
+  "consumer_phase": "2.3.3",
+  "source_manifest": "design/asset-specs/vehicle_manifest.json",
+  "unit_cargo_model_path": "assets/models/cargo/cargo_box_unit.glb",
+  "unit_cargo_origin": "geometric_center_1x1x1m",
+  "coordinate_systems": {
+    "packing_logical_space": {
+      "units": "integer_centimeters",
+      "origin": "minimum_corner_of_usable_compartment (0, 0, 0)",
+      "axes": {
+        "x": "compartment width [0, W]",
+        "y": "compartment height [0, H]",
+        "z": "compartment length [0, L], 0 = front bulkhead, L = rear entry"
+      },
+      "anchor_type": "minimum_corner"
+    },
+    "glb_local_space": {
+      "units": "meters",
+      "up_axis": "+Y",
+      "front_axis": "+Z",
+      "rear_axis": "-Z",
+      "left_axis": "+X",
+      "right_axis": "-X",
+      "anchor_type": "geometric_center_inside_Truck_Root"
+    },
+    "transform_formula": {
+      "unit_conversion": "meters = centimeters / 100",
+      "glb_size_m": ["placed_width_cm / 100", "placed_height_cm / 100", "placed_length_cm / 100"],
+      "glb_center_x": "Cargo_Origin.x + (position_x_cm + placed_width_cm / 2) / 100",
+      "glb_center_y": "Cargo_Origin.y + (position_y_cm + placed_height_cm / 2) / 100",
+      "glb_center_z": "Cargo_Max.z - (position_z_cm + placed_length_cm / 2) / 100"
+    }
+  },
+  "supported_vehicle_types": {
+    "pickup": {
+      "model_path": "assets/models/trucks/pickup.glb",
+      "root_node": "Truck_Root",
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_max_node": "Cargo_Max",
+      "cargo_entry_node": "Cargo_Entry",
+      "roof_node": null
+    },
+    "box_truck": {
+      "model_path": "assets/models/trucks/box_truck.glb",
+      "root_node": "Truck_Root",
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_max_node": "Cargo_Max",
+      "cargo_entry_node": "Cargo_Entry",
+      "roof_node": "Cargo_Roof"
+    },
+    "light_duty": {
+      "model_path": "assets/models/trucks/light_duty_truck.glb",
+      "root_node": "Truck_Root",
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_max_node": "Cargo_Max",
+      "cargo_entry_node": "Cargo_Entry",
+      "roof_node": "Cargo_Roof"
+    },
+    "medium_duty": {
+      "model_path": "assets/models/trucks/medium_duty_truck.glb",
+      "root_node": "Truck_Root",
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_max_node": "Cargo_Max",
+      "cargo_entry_node": "Cargo_Entry",
+      "roof_node": "Cargo_Roof"
+    },
+    "heavy_duty": {
+      "model_path": "assets/models/trucks/heavy_duty_truck.glb",
+      "root_node": "Truck_Root",
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_max_node": "Cargo_Max",
+      "cargo_entry_node": "Cargo_Entry",
+      "roof_node": "Cargo_Roof"
+    },
+    "container": {
+      "model_path": "assets/models/trucks/container_truck.glb",
+      "root_node": "Truck_Root",
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_max_node": "Cargo_Max",
+      "cargo_entry_node": "Cargo_Entry",
+      "roof_node": "Cargo_Roof"
+    }
+  },
+  "payload_required_fields": [
+    "contract_version",
+    "allocation_id",
+    "allocation_code",
+    "status",
+    "algorithm_version",
+    "fleet",
+    "vehicle_model",
+    "cargo_unit_model_path",
+    "coordinate_transform",
+    "compartment_dimensions_cm",
+    "compartment_dimensions_m",
+    "utilization",
+    "placements"
+  ],
+  "placement_required_fields": [
+    "placement_id",
+    "cargo_id",
+    "cargo_code",
+    "cargo_name",
+    "cargo_unit_index",
+    "category",
+    "loading_order",
+    "orientation",
+    "weight_kg",
+    "is_fragile",
+    "is_stackable",
+    "position_cm",
+    "dimensions_cm",
+    "glb_center_m",
+    "glb_size_m"
+  ]
+}

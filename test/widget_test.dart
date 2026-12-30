@@ -8,12 +8,16 @@ import 'package:fleetload/core/services/connectivity.dart';
 import 'package:fleetload/features/auth/data/auth_repository.dart';
 import 'package:fleetload/features/auth/domain/profile.dart';
 import 'package:fleetload/features/auth/presentation/auth_controller.dart';
+import 'package:fleetload/features/inventory/inventory_data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'support/inventory_fixture.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth(this.account, {this.userId, this.failure});
@@ -86,6 +90,9 @@ Future<void> mount(
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(fake),
+        inventoryRepositoryProvider.overrideWithValue(
+          InventoryFixture(fake.account.role),
+        ),
         connectivityProvider.overrideWith(
           (ref) => Stream.value([ConnectivityResult.wifi]),
         ),
@@ -107,6 +114,47 @@ Future<void> submit(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('login controls have labels and Android touch targets', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await mount(tester, FakeAuth(account(UserRole.admin)), width: 360);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('admin dock stays reachable with large text', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await mount(
+        tester,
+        FakeAuth(account(UserRole.admin), userId: 'account'),
+        width: 360,
+      );
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      final dock = tester
+          .widget<Scaffold>(find.byType(Scaffold).first)
+          .bottomNavigationBar!;
+      final distribution = find.descendant(
+        of: find.byWidget(dock),
+        matching: find.text('Distribusi'),
+      );
+      expect(distribution.hitTestable(), findsOneWidget);
+      final label = tester.renderObject<RenderParagraph>(distribution);
+      expect(label.didExceedMaxLines, isFalse);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   test('configuration rejects missing settings and privileged keys', () {
     expect(() => BackendConfig.parse('', '', ''), throwsFormatException);
     expect(
@@ -145,6 +193,28 @@ void main() {
     )!;
     expect(Uri.parse(signIn).path, '/masuk');
     expect(Uri.parse(signIn).queryParameters['lanjut'], uri.path);
+    for (final (role, path) in [
+      (UserRole.admin, '/admin/muatan'),
+      (UserRole.warehouse, '/warehouse_staff/armada'),
+      (UserRole.driver, '/driver/visualisasi'),
+    ]) {
+      expect(
+        routeRedirect(
+          uri: Uri.parse(path),
+          restoring: false,
+          profile: account(role),
+        ),
+        isNull,
+      );
+    }
+    expect(
+      routeRedirect(
+        uri: Uri.parse('/admin/muatan'),
+        restoring: false,
+        profile: account(UserRole.driver),
+      ),
+      '/driver/beranda',
+    );
     expect(
       routeRedirect(
         uri: Uri.parse(signIn),
@@ -190,7 +260,21 @@ void main() {
       );
       await submit(tester);
       expect(find.text(role.label), findsOneWidget);
-      expect(find.text('Belum ada data operasional'), findsOneWidget);
+      final overview = switch (role) {
+        UserRole.admin => 'Total armada',
+        UserRole.warehouse => 'Kendaraan tersedia',
+        UserRole.driver => 'Box Truck Pasteur · 1200 kg',
+      };
+      expect(find.text(overview), findsOneWidget);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      final dock = find.byWidget(scaffold.bottomNavigationBar!);
+      final viewportHeight =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      expect(tester.getTopLeft(dock).dy, greaterThan(viewportHeight - 120));
+      expect(
+        tester.getTopLeft(find.text(overview)).dy,
+        lessThan(tester.getTopLeft(dock).dy),
+      );
       for (final tab in roleTabs[role]!) {
         expect(find.text(tab.label), findsWidgets);
       }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/fleet_theme.dart';
+import '../../../core/widgets/dispatch_art.dart';
 import '../../../core/widgets/ui.dart';
 import 'auth_controller.dart';
 
@@ -35,197 +36,210 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: FleetColors.surface,
+    appBar: AppBar(
+      toolbarHeight: 68,
+      titleSpacing: 0,
+      title: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: FleetSpace.lg),
+        child: ContentWidth(
+          child: Align(alignment: Alignment.centerLeft, child: Brand()),
+        ),
+      ),
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1),
+      ),
+    ),
     body: SafeArea(
+      top: false,
       child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 860;
-          final form = SingleChildScrollView(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 900;
+          final inset = wide ? FleetSpace.xxl : FleetSpace.lg;
+          return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: wide ? 48 : 24,
-              vertical: 32,
+              horizontal: inset,
+              vertical: wide ? FleetSpace.section : FleetSpace.lg,
             ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 64)
-                    .clamp(0, double.infinity)
-                    .toDouble(),
-              ),
-              child: Center(
-                child: ContentWidth(
-                  maxWidth: 392,
-                  child: ListenableBuilder(
-                    listenable: widget.auth,
-                    builder: (context, child) => AutofillGroup(
-                      child: Form(
-                        key: _form,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (!wide) ...[
-                              const Brand(),
-                              const SizedBox(height: 36),
-                            ],
-                            Text(
-                              'Masuk ke FleetLoad',
-                              style: Theme.of(context).textTheme.headlineLarge,
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Gunakan akun operasional yang diberikan admin.',
-                              style: TextStyle(color: mutedText),
-                            ),
-                            const SizedBox(height: 28),
-                            if (widget.auth.error case final message?) ...[
-                              InlineNotice(message),
-                              const SizedBox(height: 16),
-                            ],
-                            TextFormField(
-                              controller: _email,
-                              enabled: !widget.auth.busy,
-                              autofillHints: const [AutofillHints.username],
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Email',
-                              ),
-                              validator: (value) =>
-                                  RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                      .hasMatch(value?.trim() ?? '')
-                                  ? null
-                                  : 'Masukkan alamat email yang valid.',
-                            ),
-                            const SizedBox(height: 14),
-                            TextFormField(
-                              controller: _password,
-                              enabled: !widget.auth.busy,
-                              obscureText: _hide,
-                              autofillHints: const [AutofillHints.password],
-                              onFieldSubmitted: (_) => _submit(),
-                              decoration: InputDecoration(
-                                labelText: 'Kata sandi',
-                                suffixIcon: IconButton(
-                                  onPressed: () =>
-                                      setState(() => _hide = !_hide),
-                                  tooltip: _hide
-                                      ? 'Tampilkan kata sandi'
-                                      : 'Sembunyikan kata sandi',
-                                  icon: Icon(
-                                    _hide
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.isEmpty
-                                  ? 'Masukkan kata sandi.'
-                                  : null,
-                            ),
-                            const SizedBox(height: 20),
-                            FilledButton(
-                              onPressed: widget.auth.busy ? null : _submit,
-                              child: widget.auth.busy
-                                  ? const BusyIndicator()
-                                  : const Text('Masuk'),
-                            ),
-                          ],
+            child: ContentWidth(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Expanded(flex: 6, child: _LogisticsPanel()),
+                        const SizedBox(width: 64),
+                        Expanded(
+                          flex: 4,
+                          child: ContentWidth(
+                            maxWidth: 370,
+                            child: _formPanel(context),
+                          ),
                         ),
+                      ],
+                    )
+                  : ContentWidth(
+                      maxWidth: 540,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _LogisticsPanel(compact: true),
+                          const SizedBox(height: FleetSpace.xl),
+                          _formPanel(context),
+                        ],
                       ),
+                    ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _formPanel(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
+    child: ListenableBuilder(
+      listenable: widget.auth,
+      builder: (context, child) => AutofillGroup(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Masuk ke FleetLoad',
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+              const SizedBox(height: FleetSpace.sm),
+              const Text(
+                'Gunakan akun operasional yang diberikan admin.',
+                style: TextStyle(color: FleetColors.muted),
+              ),
+              const SizedBox(height: FleetSpace.xl),
+              if (widget.auth.error case final message?) ...[
+                InlineNotice(message),
+                const SizedBox(height: FleetSpace.lg),
+              ],
+              TextFormField(
+                controller: _email,
+                enabled: !widget.auth.busy,
+                autofillHints: const [AutofillHints.username],
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.mail_outline),
+                ),
+                validator: (value) =>
+                    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                        .hasMatch(value?.trim() ?? '')
+                    ? null
+                    : 'Masukkan alamat email yang valid.',
+              ),
+              const SizedBox(height: FleetSpace.md),
+              TextFormField(
+                controller: _password,
+                enabled: !widget.auth.busy,
+                obscureText: _hide,
+                autofillHints: const [AutofillHints.password],
+                onFieldSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: 'Kata sandi',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _hide = !_hide),
+                    tooltip: _hide
+                        ? 'Tampilkan kata sandi'
+                        : 'Sembunyikan kata sandi',
+                    icon: Icon(
+                      _hide
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
                     ),
                   ),
                 ),
+                validator: (value) => value == null || value.isEmpty
+                    ? 'Masukkan kata sandi.'
+                    : null,
               ),
-            ),
-          );
-          return wide
-              ? Row(
-                  children: [
-                    const Expanded(child: _LogisticsPanel()),
-                    Expanded(child: form),
-                  ],
-                )
-              : form;
-        },
+              const SizedBox(height: FleetSpace.xl),
+              FilledButton(
+                onPressed: widget.auth.busy ? null : _submit,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : FleetMotion.standard,
+                  child: widget.auth.busy
+                      ? const BusyIndicator()
+                      : const Row(
+                          key: ValueKey('submit-login'),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('Masuk'),
+                            SizedBox(width: FleetSpace.sm),
+                            Icon(Icons.arrow_forward, size: 18),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );
 }
 
 class _LogisticsPanel extends StatelessWidget {
-  const _LogisticsPanel();
+  const _LogisticsPanel({this.compact = false});
+
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: charcoal,
-    child: Padding(
-      padding: const EdgeInsets.all(40),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: FleetRadius.hero,
+    child: ColoredBox(
+      color: FleetColors.ink,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Brand(light: true),
-          Expanded(
-            child: Center(
-              child: AspectRatio(
-                aspectRatio: 1.65,
-                child: CustomPaint(painter: _CargoDiagram()),
+          if (!compact)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FleetSpace.xxl,
+                FleetSpace.xxl,
+                FleetSpace.xxl,
+                FleetSpace.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: FleetColors.redWash,
+                      borderRadius: FleetRadius.control,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(FleetSpace.md),
+                      child: FleetEmblem(),
+                    ),
+                  ),
+                  const SizedBox(height: FleetSpace.xl),
+                  Text(
+                    'Satu ruang untuk\noperasi logistik.',
+                    style: Theme.of(context).textTheme.displayMedium
+                        ?.copyWith(color: Colors.white),
+                  ),
+                ],
               ),
             ),
-          ),
-          Text(
-            'Smarter Loads,\nBetter Logistics.',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(color: Colors.white),
+          AspectRatio(
+            aspectRatio: compact ? 2.15 : 1.68,
+            child: const DispatchArt(alignment: Alignment(.50, .38)),
           ),
         ],
       ),
     ),
   );
-}
-
-class _CargoDiagram extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 330, size.height / 200);
-    final structure = Paint()
-      ..color = const Color(0xFF888888)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final guide = Paint()
-      ..color = const Color(0xFF444444)
-      ..strokeWidth = 1;
-    final cargo = Paint()
-      ..color = orange
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-    for (var x = 12.0; x <= 318; x += 18) {
-      canvas.drawLine(Offset(x, 26), Offset(x, 170), guide);
-    }
-    for (var y = 26.0; y <= 170; y += 18) {
-      canvas.drawLine(Offset(12, y), Offset(318, y), guide);
-    }
-    canvas.drawRect(const Rect.fromLTWH(31, 53, 182, 83), structure);
-    final cab = Path()
-      ..moveTo(213, 136)
-      ..lineTo(302, 136)
-      ..lineTo(302, 109)
-      ..lineTo(271, 78)
-      ..lineTo(225, 78)
-      ..lineTo(225, 136);
-    canvas.drawPath(cab, structure);
-    for (final x in [68.0, 184.0, 268.0]) {
-      canvas.drawCircle(Offset(x, 139), 14, Paint()..color = charcoal);
-      canvas.drawCircle(Offset(x, 139), 14, structure);
-      canvas.drawCircle(Offset(x, 139), 5, structure);
-    }
-    canvas.drawRect(const Rect.fromLTWH(46, 90, 44, 43), cargo);
-    canvas.drawRect(const Rect.fromLTWH(94, 105, 34, 28), cargo);
-    canvas.drawRect(const Rect.fromLTWH(132, 76, 63, 57), cargo);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _CargoDiagram oldDelegate) => false;
 }

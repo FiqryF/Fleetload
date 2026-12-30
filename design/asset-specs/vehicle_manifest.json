@@ -1,0 +1,1063 @@
+{
+  "manifest_version": "1.0.0",
+  "project": "FleetLoad",
+  "phase": "2.3.1",
+  "checkpoint": "D",
+  "generated_at": "2026-12-30",
+  "blender_version": "5.3.1",
+  "unit_conversion": {
+    "database_units": "centimeters",
+    "model_units": "meters",
+    "formula": "meters = centimeters / 100",
+    "reference_schema": "supabase/migrations/20261230053720_fleet_and_cargo.sql"
+  },
+  "vehicles": [
+    {
+      "vehicle_type": "pickup",
+      "display_name": "Pickup",
+      "model_path": "assets/models/trucks/pickup.glb",
+      "source_blend_path": "design/blender/vehicles/pickup.blend",
+      "preview_image_path": "design/asset-specs/preview/pickup_perspective_exterior.png",
+      "preview_images": {
+        "perspective_exterior": "design/asset-specs/preview/pickup_perspective_exterior.png",
+        "perspective_cutaway": "design/asset-specs/preview/pickup_perspective_cutaway.png",
+        "top": "design/asset-specs/preview/pickup_top.png",
+        "left": "design/asset-specs/preview/pickup_left.png",
+        "right": "design/asset-specs/preview/pickup_right.png",
+        "rear": "design/asset-specs/preview/pickup_rear.png"
+      },
+      "units": "meters",
+      "blender_axis_convention": "Right-handed Z-up: X=width (left=+X, right=-X), Y=length (front=-Y, rear=+Y), Z=height (ground=0.0)",
+      "gltf_axis_convention": "Right-handed Y-up: X=width (left=+X, right=-X), Y=height (ground=0.0), Z=length (front=+Z, rear=-Z)",
+      "coordinate_space": "world_local_to_Truck_Root_gltf_yup",
+      "vehicle_dimensions_m": {
+        "length": 4.224,
+        "width_with_mirrors": 2.085,
+        "height": 1.866
+      },
+      "cargo_dimensions_m": {
+        "length": 2.4,
+        "width": 1.6,
+        "height": 1.1,
+        "nominal_source": "supabase/seed.sql DEMO-F01 (240 x 160 x 110 cm)"
+      },
+      "cargo_bounds_min": {
+        "x": -0.8,
+        "y": 0.72,
+        "z": -2.1
+      },
+      "cargo_bounds_max": {
+        "x": 0.8,
+        "y": 1.82,
+        "z": 0.3
+      },
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_entry_node": "Cargo_Entry",
+      "root_node": "Truck_Root",
+      "cabin_group_node": "Cab_Group",
+      "chassis_group_node": "Chassis_Group",
+      "wheel_group_node": "Wheels_Group",
+      "wheel_nodes": [
+        "Wheel_Front_Left",
+        "Wheel_Front_Right",
+        "Wheel_Rear_Left",
+        "Wheel_Rear_Right"
+      ],
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_floor_node": "Cargo_Floor",
+      "hideable_wall_nodes": [
+        "Cargo_Wall_Left",
+        "Cargo_Wall_Right",
+        "Cargo_Wall_Front"
+      ],
+      "roof_node": null,
+      "rear_door_nodes": [
+        "Door_Rear_Tailgate"
+      ],
+      "rear_door_pivot_nodes": [
+        "Rear_Door_Pivot_Bottom"
+      ],
+      "attachment_points_gltf_m": {
+        "Cargo_Origin": [
+          -0.8,
+          0.72,
+          -2.1
+        ],
+        "Cargo_Max": [
+          0.8,
+          1.82,
+          0.3
+        ],
+        "Cargo_Center": [
+          0.0,
+          1.27,
+          -0.9
+        ],
+        "Cargo_Entry": [
+          0.0,
+          0.72,
+          -2.1
+        ],
+        "Rear_Door_Pivot_Bottom": [
+          0.0,
+          0.72,
+          -2.132
+        ]
+      },
+      "rear_door_open_rotation_gltf": {
+        "axis": "X",
+        "Door_Rear_Tailgate_open_rad": -1.6581,
+        "note": "Rotating Door_Rear_Tailgate negatively around +X (-95 deg) swings the tailgate outward/downward from Rear_Door_Pivot_Bottom."
+      },
+      "material_count": 12,
+      "material_names": [
+        "Mat_Cab_White",
+        "Mat_Chassis_Charcoal",
+        "Mat_Metal_Rim",
+        "Mat_Light_Amber",
+        "Mat_FleetLoad_Branding",
+        "Mat_Cargo_Red",
+        "Mat_Light_Front",
+        "Mat_Glass_Dark",
+        "Mat_Cargo_Floor",
+        "Mat_Cargo_Interior",
+        "Mat_Light_Red",
+        "Mat_Tire_Rubber"
+      ],
+      "triangle_count": 12152,
+      "vertex_count": 15047,
+      "file_size_bytes": 565488,
+      "compression": "none (self-contained standard glTF 2.0 GLB; no Draco or Meshopt decoder required)",
+      "available_animation_clips": [],
+      "recommended_resizing_strategy": {
+        "do_not_scale_root_non_uniformly": true,
+        "summary": "Keep Cab_Group and Wheels_Group unscaled. Compute scale factors from Supabase cm/100 (sx=target_w/1.60, sz=target_l/2.40). Open-bed pickup has no roof node; Cargo_Max.y defines the headache-rack loading envelope height.",
+        "floor": "Scale Cargo_Floor in X (sx) and Z (sz) anchored at front inner bulkhead glTF Z=+0.30; shift rear bumper/lights in -Z by (target_l-2.40).",
+        "side_walls": "Scale Cargo_Wall_Left and Cargo_Wall_Right in Z (sz) anchored at Z=+0.30; offset X to +-(target_w/2 + 0.0225). Keep drop-gate height fixed unless cargo height overrides.",
+        "front_wall": "Scale Cargo_Wall_Front width in X (sx) and optionally rack height in Y to target_h/1.10 anchored at Y=+0.72, Z=+0.30.",
+        "roof": "Not applicable (roof_node is null for open pickup bed).",
+        "rear_doors": "Scale Door_Rear_Tailgate width in X (sx) and shift Door_Rear_Tailgate + Rear_Door_Pivot_Bottom to (0, 0.72, 0.30 - target_l - 0.032).",
+        "bounds_and_entry": "Update Cargo_Origin (-target_w/2, 0.72, 0.30-target_l), Cargo_Max (+target_w/2, 0.72+target_h, 0.30), Cargo_Center midpoint, and Cargo_Entry (0, 0.72, 0.30-target_l)."
+      },
+      "known_limitations": [
+        "Open cargo bed has no roof mesh (roof_node is null); loading height 1.10 m aligns with the tubular cab-protector headache rack.",
+        "Tailgate uses a bottom sill hinge (Rear_Door_Pivot_Bottom) opening via negative X rotation (-95 deg).",
+        "No embedded animation clips; Three.js + GSAP animate tailgate and cargo placement dynamically.",
+        "Nominal dimensions match DEMO-F01 as a category model, not certified manufacturer CAD.",
+        "Cab interior seats/dashboard are omitted behind dark tinted glass for mobile performance (12,152 tris)."
+      ],
+      "catalog_webp_path": "assets/images/3d/vehicles/pickup.webp"
+    },
+    {
+      "vehicle_type": "box_truck",
+      "display_name": "Box Truck",
+      "model_path": "assets/models/trucks/box_truck.glb",
+      "source_blend_path": "design/blender/vehicles/box_truck.blend",
+      "preview_image_path": "design/asset-specs/preview/box_truck_perspective_exterior.png",
+      "preview_images": {
+        "perspective_exterior": "design/asset-specs/preview/box_truck_perspective_exterior.png",
+        "perspective_cutaway": "design/asset-specs/preview/box_truck_perspective_cutaway.png",
+        "top": "design/asset-specs/preview/box_truck_top.png",
+        "left": "design/asset-specs/preview/box_truck_left.png",
+        "right": "design/asset-specs/preview/box_truck_right.png",
+        "rear": "design/asset-specs/preview/box_truck_rear.png"
+      },
+      "units": "meters",
+      "blender_axis_convention": "Right-handed Z-up: X=width (left=+X, right=-X), Y=length (front=-Y, rear=+Y), Z=height (ground=0.0)",
+      "gltf_axis_convention": "Right-handed Y-up: X=width (left=+X, right=-X), Y=height (ground=0.0), Z=length (front=+Z, rear=-Z)",
+      "coordinate_space": "world_local_to_Truck_Root_gltf_yup",
+      "vehicle_dimensions_m": {
+        "length": 6.313,
+        "width_with_mirrors": 2.365,
+        "height": 2.951
+      },
+      "cargo_dimensions_m": {
+        "length": 4.3,
+        "width": 1.9,
+        "height": 1.95,
+        "nominal_source": "supabase/seed.sql DEMO-F02 (430 x 190 x 195 cm)"
+      },
+      "cargo_bounds_min": {
+        "x": -0.95,
+        "y": 0.92,
+        "z": -3.06
+      },
+      "cargo_bounds_max": {
+        "x": 0.95,
+        "y": 2.87,
+        "z": 1.24
+      },
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_entry_node": "Cargo_Entry",
+      "root_node": "Truck_Root",
+      "cabin_group_node": "Cab_Group",
+      "chassis_group_node": "Chassis_Group",
+      "wheel_group_node": "Wheels_Group",
+      "wheel_nodes": [
+        "Wheel_Front_Left",
+        "Wheel_Front_Right",
+        "Wheel_Rear_Left",
+        "Wheel_Rear_Right"
+      ],
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_floor_node": "Cargo_Floor",
+      "hideable_wall_nodes": [
+        "Cargo_Wall_Left",
+        "Cargo_Wall_Right",
+        "Cargo_Wall_Front"
+      ],
+      "roof_node": "Cargo_Roof",
+      "rear_door_nodes": [
+        "Door_Rear_Left",
+        "Door_Rear_Right"
+      ],
+      "rear_door_pivot_nodes": [
+        "Rear_Door_Pivot_Left",
+        "Rear_Door_Pivot_Right"
+      ],
+      "attachment_points_gltf_m": {
+        "Cargo_Origin": [
+          -0.95,
+          0.92,
+          -3.06
+        ],
+        "Cargo_Max": [
+          0.95,
+          2.87,
+          1.24
+        ],
+        "Cargo_Center": [
+          0.0,
+          1.895,
+          -0.91
+        ],
+        "Cargo_Entry": [
+          0.0,
+          0.92,
+          -3.06
+        ],
+        "Rear_Door_Pivot_Left": [
+          1.01,
+          1.895,
+          -3.1
+        ],
+        "Rear_Door_Pivot_Right": [
+          -1.01,
+          1.895,
+          -3.1
+        ]
+      },
+      "rear_door_open_rotation_gltf": {
+        "axis": "Y",
+        "Door_Rear_Left_open_rad": -2.0595,
+        "Door_Rear_Right_open_rad": 2.0595,
+        "note": "Rotating Door_Rear_Left negatively around +Y and Door_Rear_Right positively around +Y swings both leaves outward away from the rear opening (~118 deg). Pivots match Rear_Door_Pivot_Left and Rear_Door_Pivot_Right."
+      },
+      "material_count": 12,
+      "material_names": [
+        "Mat_Cab_White",
+        "Mat_Chassis_Charcoal",
+        "Mat_Metal_Rim",
+        "Mat_Light_Amber",
+        "Mat_FleetLoad_Branding",
+        "Mat_Cargo_Red",
+        "Mat_Light_Front",
+        "Mat_Glass_Dark",
+        "Mat_Cargo_Floor",
+        "Mat_Cargo_Interior",
+        "Mat_Light_Red",
+        "Mat_Tire_Rubber"
+      ],
+      "triangle_count": 20716,
+      "vertex_count": 26456,
+      "file_size_bytes": 920600,
+      "compression": "none (self-contained standard glTF 2.0 GLB; no Draco or Meshopt decoder required)",
+      "available_animation_clips": [],
+      "recommended_resizing_strategy": {
+        "do_not_scale_root_non_uniformly": true,
+        "summary": "Keep Cab_Group, Chassis_Group front portion, and Wheels_Group unscaled. Compute scale factors from Supabase centimeters converted to meters (sx = target_w / 1.90, sy = target_h / 1.95, sz = target_l / 4.30) and adapt only Cargo_Compartment_Group sub-nodes relative to the fixed front bulkhead plane (glTF Z = +1.24) and floor deck plane (glTF Y = +0.92).",
+        "floor": "Scale Cargo_Floor in X (sx) and Z (sz) anchored at Z = +1.24; shift rear bumper/tail lights in -Z by (target_l - 4.30).",
+        "side_walls": "Scale Cargo_Wall_Left and Cargo_Wall_Right length in Z (sz) anchored at Z = +1.24 and height in Y (sy) anchored at Y = +0.92; offset X symmetrically to +-(target_w / 2 + 0.03) without stretching wall thickness.",
+        "front_wall": "Scale Cargo_Wall_Front width in X (sx) and height in Y (sy) anchored at Y = +0.92; keep front inner face anchored at Z = +1.24.",
+        "roof": "Scale Cargo_Roof in X (sx) and Z (sz) anchored at Z = +1.24; reposition Y vertically to (0.92 + target_h).",
+        "rear_doors": "Scale Door_Rear_Left and Door_Rear_Right width in X (sx) and height in Y (sy), and translate both door nodes and Rear_Door_Pivot_* nodes to (+-(target_w / 2 + 0.06), 0.92 + target_h / 2, 1.24 - target_l - 0.04).",
+        "bounds_and_entry": "Update Cargo_Origin to (-target_w / 2, 0.92, 1.24 - target_l), Cargo_Max to (+target_w / 2, 0.92 + target_h, 1.24), Cargo_Center to midpoint, and Cargo_Entry to (0, 0.92, 1.24 - target_l)."
+      },
+      "known_limitations": [
+        "No baked animation clips are embedded; Three.js + GSAP animate rear doors around their Y-axis hinge pivots and cargo placement dynamically.",
+        "Nominal dimensions match DEMO-F02 (430 x 190 x 195 cm) as a representative category model, not a certified manufacturer CAD specification.",
+        "Cab interior seats/dashboard are intentionally omitted behind dark tinted glass to keep mobile triangle budgets lightweight (20,716 tris).",
+        "Side wordmark decals use an opaque off-white backing panel from fleetload_branding_atlas.png to avoid WebGL alpha-sorting artifacts; the brand plate aspect ratio is locked at 4:1 (2.20 m x 0.55 m).",
+        "When scaling Cargo_Wall_Left/Right non-uniformly in Z for extreme aspect changes, the wordmark branding plate scales along Z unless separated as a child decal node in Three.js."
+      ],
+      "catalog_webp_path": "assets/images/3d/vehicles/box_truck.webp"
+    },
+    {
+      "vehicle_type": "light_duty",
+      "display_name": "Light Duty Truck",
+      "model_path": "assets/models/trucks/light_duty_truck.glb",
+      "source_blend_path": "design/blender/vehicles/light_duty_truck.blend",
+      "preview_image_path": "design/asset-specs/preview/light_duty_truck_perspective_exterior.png",
+      "preview_images": {
+        "perspective_exterior": "design/asset-specs/preview/light_duty_truck_perspective_exterior.png",
+        "perspective_cutaway": "design/asset-specs/preview/light_duty_truck_perspective_cutaway.png",
+        "top": "design/asset-specs/preview/light_duty_truck_top.png",
+        "left": "design/asset-specs/preview/light_duty_truck_left.png",
+        "right": "design/asset-specs/preview/light_duty_truck_right.png",
+        "rear": "design/asset-specs/preview/light_duty_truck_rear.png"
+      },
+      "units": "meters",
+      "blender_axis_convention": "Right-handed Z-up: X=width (left=+X, right=-X), Y=length (front=-Y, rear=+Y), Z=height (ground=0.0)",
+      "gltf_axis_convention": "Right-handed Y-up: X=width (left=+X, right=-X), Y=height (ground=0.0), Z=length (front=+Z, rear=-Z)",
+      "coordinate_space": "world_local_to_Truck_Root_gltf_yup",
+      "vehicle_dimensions_m": {
+        "length": 6.924,
+        "width_with_mirrors": 2.485,
+        "height": 3.261
+      },
+      "cargo_dimensions_m": {
+        "length": 4.9,
+        "width": 2.1,
+        "height": 2.2,
+        "nominal_source": "supabase/seed.sql DEMO-F03 (490 x 210 x 220 cm)"
+      },
+      "cargo_bounds_min": {
+        "x": -1.05,
+        "y": 0.98,
+        "z": -3.45
+      },
+      "cargo_bounds_max": {
+        "x": 1.05,
+        "y": 3.18,
+        "z": 1.45
+      },
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_entry_node": "Cargo_Entry",
+      "root_node": "Truck_Root",
+      "cabin_group_node": "Cab_Group",
+      "chassis_group_node": "Chassis_Group",
+      "wheel_group_node": "Wheels_Group",
+      "wheel_nodes": [
+        "Wheel_Front_Left",
+        "Wheel_Front_Right",
+        "Wheel_Rear_Left",
+        "Wheel_Rear_Right"
+      ],
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_floor_node": "Cargo_Floor",
+      "hideable_wall_nodes": [
+        "Cargo_Wall_Left",
+        "Cargo_Wall_Right",
+        "Cargo_Wall_Front"
+      ],
+      "roof_node": "Cargo_Roof",
+      "rear_door_nodes": [
+        "Door_Rear_Left",
+        "Door_Rear_Right"
+      ],
+      "rear_door_pivot_nodes": [
+        "Rear_Door_Pivot_Left",
+        "Rear_Door_Pivot_Right"
+      ],
+      "attachment_points_gltf_m": {
+        "Cargo_Origin": [
+          -1.05,
+          0.98,
+          -3.45
+        ],
+        "Cargo_Max": [
+          1.05,
+          3.18,
+          1.45
+        ],
+        "Cargo_Center": [
+          0.0,
+          2.08,
+          -1.0
+        ],
+        "Cargo_Entry": [
+          0.0,
+          0.98,
+          -3.45
+        ],
+        "Rear_Door_Pivot_Left": [
+          1.11,
+          2.08,
+          -3.49
+        ],
+        "Rear_Door_Pivot_Right": [
+          -1.11,
+          2.08,
+          -3.49
+        ]
+      },
+      "rear_door_open_rotation_gltf": {
+        "axis": "Y",
+        "Door_Rear_Left_open_rad": -2.0595,
+        "Door_Rear_Right_open_rad": 2.0595,
+        "note": "Rotating Door_Rear_Left negatively around +Y and Door_Rear_Right positively around +Y swings both leaves outward away from the rear opening (~118 deg). Pivots match Rear_Door_Pivot_Left and Rear_Door_Pivot_Right."
+      },
+      "material_count": 12,
+      "material_names": [
+        "Mat_Cab_White",
+        "Mat_Chassis_Charcoal",
+        "Mat_Metal_Rim",
+        "Mat_Light_Amber",
+        "Mat_FleetLoad_Branding",
+        "Mat_Cargo_Red",
+        "Mat_Light_Front",
+        "Mat_Glass_Dark",
+        "Mat_Cargo_Floor",
+        "Mat_Cargo_Interior",
+        "Mat_Light_Red",
+        "Mat_Tire_Rubber"
+      ],
+      "triangle_count": 17512,
+      "vertex_count": 23640,
+      "file_size_bytes": 836212,
+      "compression": "none (self-contained standard glTF 2.0 GLB; no Draco or Meshopt decoder required)",
+      "available_animation_clips": [],
+      "recommended_resizing_strategy": {
+        "do_not_scale_root_non_uniformly": true,
+        "summary": "Keep Cab_Group and Wheels_Group unscaled. Compute sx=target_w/2.10, sy=target_h/2.20, sz=target_l/4.90 and adapt Cargo_Compartment_Group anchored at Z=+1.45, Y=+0.98.",
+        "floor": "Scale Cargo_Floor in X (sx) and Z (sz) anchored at Z=+1.45; shift rear bumper/lights in -Z by (target_l-4.90).",
+        "side_walls": "Scale Cargo_Wall_Left/Right in Z (sz) and Y (sy) anchored at Z=+1.45, Y=+0.98; offset X to +-(target_w/2 + 0.03).",
+        "front_wall": "Scale Cargo_Wall_Front in X (sx) and Y (sy) anchored at Z=+1.45, Y=+0.98.",
+        "roof": "Scale Cargo_Roof in X (sx) and Z (sz) anchored at Z=+1.45; set Y to (0.98+target_h).",
+        "rear_doors": "Scale Door_Rear_Left/Right in X (sx) and Y (sy); translate doors and Rear_Door_Pivot_* to (+-(target_w/2+0.06), 0.98+target_h/2, 1.45-target_l-0.04).",
+        "bounds_and_entry": "Update Cargo_Origin (-target_w/2, 0.98, 1.45-target_l), Cargo_Max (+target_w/2, 0.98+target_h, 1.45), Cargo_Center midpoint, and Cargo_Entry (0, 0.98, 1.45-target_l)."
+      },
+      "known_limitations": [
+        "No embedded animation clips; Three.js + GSAP animate rear doors around Y pivots and cargo placement.",
+        "Nominal dimensions match DEMO-F03 (490 x 210 x 220 cm) as a category model, not certified manufacturer CAD.",
+        "Cab interior is omitted behind dark tinted glass for mobile performance (17,512 tris).",
+        "Wordmark branding panel uses opaque backing from fleetload_branding_atlas.png (4:1 aspect); extreme non-uniform Z scaling stretches the decal."
+      ],
+      "catalog_webp_path": "assets/images/3d/vehicles/light_duty_truck.webp"
+    },
+    {
+      "vehicle_type": "medium_duty",
+      "display_name": "Medium Duty Truck",
+      "model_path": "assets/models/trucks/medium_duty_truck.glb",
+      "source_blend_path": "design/blender/vehicles/medium_duty_truck.blend",
+      "preview_image_path": "design/asset-specs/preview/medium_duty_truck_perspective_exterior.png",
+      "preview_images": {
+        "perspective_exterior": "design/asset-specs/preview/medium_duty_truck_perspective_exterior.png",
+        "perspective_cutaway": "design/asset-specs/preview/medium_duty_truck_perspective_cutaway.png",
+        "top": "design/asset-specs/preview/medium_duty_truck_top.png",
+        "left": "design/asset-specs/preview/medium_duty_truck_left.png",
+        "right": "design/asset-specs/preview/medium_duty_truck_right.png",
+        "rear": "design/asset-specs/preview/medium_duty_truck_rear.png"
+      },
+      "units": "meters",
+      "blender_axis_convention": "Right-handed Z-up: X=width (left=+X, right=-X), Y=length (front=-Y, rear=+Y), Z=height (ground=0.0)",
+      "gltf_axis_convention": "Right-handed Y-up: X=width (left=+X, right=-X), Y=height (ground=0.0), Z=length (front=+Z, rear=-Z)",
+      "coordinate_space": "world_local_to_Truck_Root_gltf_yup",
+      "vehicle_dimensions_m": {
+        "length": 8.604,
+        "width_with_mirrors": 2.685,
+        "height": 3.626
+      },
+      "cargo_dimensions_m": {
+        "length": 6.4,
+        "width": 2.3,
+        "height": 2.45,
+        "nominal_source": "supabase/seed.sql DEMO-F04 (640 x 230 x 245 cm)"
+      },
+      "cargo_bounds_min": {
+        "x": -1.15,
+        "y": 1.1,
+        "z": -4.35
+      },
+      "cargo_bounds_max": {
+        "x": 1.15,
+        "y": 3.55,
+        "z": 2.05
+      },
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_entry_node": "Cargo_Entry",
+      "root_node": "Truck_Root",
+      "cabin_group_node": "Cab_Group",
+      "chassis_group_node": "Chassis_Group",
+      "wheel_group_node": "Wheels_Group",
+      "wheel_nodes": [
+        "Wheel_Front_Left",
+        "Wheel_Front_Right",
+        "Wheel_Rear_Left",
+        "Wheel_Rear_Right"
+      ],
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_floor_node": "Cargo_Floor",
+      "hideable_wall_nodes": [
+        "Cargo_Wall_Left",
+        "Cargo_Wall_Right",
+        "Cargo_Wall_Front"
+      ],
+      "roof_node": "Cargo_Roof",
+      "rear_door_nodes": [
+        "Door_Rear_Left",
+        "Door_Rear_Right"
+      ],
+      "rear_door_pivot_nodes": [
+        "Rear_Door_Pivot_Left",
+        "Rear_Door_Pivot_Right"
+      ],
+      "attachment_points_gltf_m": {
+        "Cargo_Origin": [
+          -1.15,
+          1.1,
+          -4.35
+        ],
+        "Cargo_Max": [
+          1.15,
+          3.55,
+          2.05
+        ],
+        "Cargo_Center": [
+          0.0,
+          2.325,
+          -1.15
+        ],
+        "Cargo_Entry": [
+          0.0,
+          1.1,
+          -4.35
+        ],
+        "Rear_Door_Pivot_Left": [
+          1.21,
+          2.325,
+          -4.39
+        ],
+        "Rear_Door_Pivot_Right": [
+          -1.21,
+          2.325,
+          -4.39
+        ]
+      },
+      "rear_door_open_rotation_gltf": {
+        "axis": "Y",
+        "Door_Rear_Left_open_rad": -2.0595,
+        "Door_Rear_Right_open_rad": 2.0595,
+        "note": "Rotating Door_Rear_Left negatively around +Y and Door_Rear_Right positively around +Y swings both leaves outward away from the rear opening (~118 deg). Pivots match Rear_Door_Pivot_Left and Rear_Door_Pivot_Right."
+      },
+      "material_count": 12,
+      "material_names": [
+        "Mat_Cab_White",
+        "Mat_Chassis_Charcoal",
+        "Mat_Metal_Rim",
+        "Mat_Light_Amber",
+        "Mat_FleetLoad_Branding",
+        "Mat_Cargo_Red",
+        "Mat_Light_Front",
+        "Mat_Glass_Dark",
+        "Mat_Cargo_Floor",
+        "Mat_Cargo_Interior",
+        "Mat_Light_Red",
+        "Mat_Tire_Rubber"
+      ],
+      "triangle_count": 17676,
+      "vertex_count": 24172,
+      "file_size_bytes": 856220,
+      "compression": "none (self-contained standard glTF 2.0 GLB; no Draco or Meshopt decoder required)",
+      "available_animation_clips": [],
+      "recommended_resizing_strategy": {
+        "do_not_scale_root_non_uniformly": true,
+        "summary": "Keep Cab_Group and Wheels_Group unscaled. Compute sx=target_w/2.30, sy=target_h/2.45, sz=target_l/6.40 and adapt Cargo_Compartment_Group anchored at Z=+2.05, Y=+1.10.",
+        "floor": "Scale Cargo_Floor in X (sx) and Z (sz) anchored at Z=+2.05; shift rear bumper/lights in -Z by (target_l-6.40).",
+        "side_walls": "Scale Cargo_Wall_Left/Right in Z (sz) and Y (sy) anchored at Z=+2.05, Y=+1.10; offset X to +-(target_w/2 + 0.03).",
+        "front_wall": "Scale Cargo_Wall_Front in X (sx) and Y (sy) anchored at Z=+2.05, Y=+1.10.",
+        "roof": "Scale Cargo_Roof in X (sx) and Z (sz) anchored at Z=+2.05; set Y to (1.10+target_h).",
+        "rear_doors": "Scale Door_Rear_Left/Right in X (sx) and Y (sy); translate doors and Rear_Door_Pivot_* to (+-(target_w/2+0.06), 1.10+target_h/2, 2.05-target_l-0.04).",
+        "bounds_and_entry": "Update Cargo_Origin (-target_w/2, 1.10, 2.05-target_l), Cargo_Max (+target_w/2, 1.10+target_h, 2.05), Cargo_Center midpoint, and Cargo_Entry (0, 1.10, 2.05-target_l)."
+      },
+      "known_limitations": [
+        "No embedded animation clips; Three.js + GSAP animate rear doors around Y pivots and cargo placement.",
+        "Nominal dimensions match DEMO-F04 (640 x 230 x 245 cm) as a category model, not certified manufacturer CAD.",
+        "Cab interior is omitted behind dark tinted glass for mobile performance (17,676 tris).",
+        "Wordmark branding panel uses opaque backing from fleetload_branding_atlas.png (4:1 aspect); extreme non-uniform Z scaling stretches the decal."
+      ],
+      "catalog_webp_path": "assets/images/3d/vehicles/medium_duty_truck.webp"
+    },
+    {
+      "vehicle_type": "heavy_duty",
+      "display_name": "Heavy Duty Truck",
+      "model_path": "assets/models/trucks/heavy_duty_truck.glb",
+      "source_blend_path": "design/blender/vehicles/heavy_duty_truck.blend",
+      "preview_image_path": "design/asset-specs/preview/heavy_duty_truck_perspective_exterior.png",
+      "preview_images": {
+        "perspective_exterior": "design/asset-specs/preview/heavy_duty_truck_perspective_exterior.png",
+        "perspective_cutaway": "design/asset-specs/preview/heavy_duty_truck_perspective_cutaway.png",
+        "top": "design/asset-specs/preview/heavy_duty_truck_top.png",
+        "left": "design/asset-specs/preview/heavy_duty_truck_left.png",
+        "right": "design/asset-specs/preview/heavy_duty_truck_right.png",
+        "rear": "design/asset-specs/preview/heavy_duty_truck_rear.png"
+      },
+      "units": "meters",
+      "blender_axis_convention": "Right-handed Z-up: X=width (left=+X, right=-X), Y=length (front=-Y, rear=+Y), Z=height (ground=0.0)",
+      "gltf_axis_convention": "Right-handed Y-up: X=width (left=+X, right=-X), Y=height (ground=0.0), Z=length (front=+Z, rear=-Z)",
+      "coordinate_space": "world_local_to_Truck_Root_gltf_yup",
+      "vehicle_dimensions_m": {
+        "length": 10.124,
+        "width_with_mirrors": 2.825,
+        "height": 3.761
+      },
+      "cargo_dimensions_m": {
+        "length": 7.6,
+        "width": 2.4,
+        "height": 2.5,
+        "nominal_source": "Nominal 6x4 Tronton category spec (760 x 240 x 250 cm)"
+      },
+      "cargo_bounds_min": {
+        "x": -1.2,
+        "y": 1.18,
+        "z": -5.15
+      },
+      "cargo_bounds_max": {
+        "x": 1.2,
+        "y": 3.68,
+        "z": 2.45
+      },
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_entry_node": "Cargo_Entry",
+      "root_node": "Truck_Root",
+      "cabin_group_node": "Cab_Group",
+      "chassis_group_node": "Chassis_Group",
+      "wheel_group_node": "Wheels_Group",
+      "wheel_nodes": [
+        "Wheel_Front_Left",
+        "Wheel_Front_Right",
+        "Wheel_Mid_Left",
+        "Wheel_Mid_Right",
+        "Wheel_Rear_Left",
+        "Wheel_Rear_Right"
+      ],
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_floor_node": "Cargo_Floor",
+      "hideable_wall_nodes": [
+        "Cargo_Wall_Left",
+        "Cargo_Wall_Right",
+        "Cargo_Wall_Front"
+      ],
+      "roof_node": "Cargo_Roof",
+      "rear_door_nodes": [
+        "Door_Rear_Left",
+        "Door_Rear_Right"
+      ],
+      "rear_door_pivot_nodes": [
+        "Rear_Door_Pivot_Left",
+        "Rear_Door_Pivot_Right"
+      ],
+      "attachment_points_gltf_m": {
+        "Cargo_Origin": [
+          -1.2,
+          1.18,
+          -5.15
+        ],
+        "Cargo_Max": [
+          1.2,
+          3.68,
+          2.45
+        ],
+        "Cargo_Center": [
+          0.0,
+          2.43,
+          -1.35
+        ],
+        "Cargo_Entry": [
+          0.0,
+          1.18,
+          -5.15
+        ],
+        "Rear_Door_Pivot_Left": [
+          1.26,
+          2.43,
+          -5.19
+        ],
+        "Rear_Door_Pivot_Right": [
+          -1.26,
+          2.43,
+          -5.19
+        ]
+      },
+      "rear_door_open_rotation_gltf": {
+        "axis": "Y",
+        "Door_Rear_Left_open_rad": -2.0595,
+        "Door_Rear_Right_open_rad": 2.0595,
+        "note": "Rotating Door_Rear_Left negatively around +Y and Door_Rear_Right positively around +Y swings both leaves outward away from the rear opening (~118 deg). Pivots match Rear_Door_Pivot_Left and Rear_Door_Pivot_Right."
+      },
+      "material_count": 12,
+      "material_names": [
+        "Mat_Cab_White",
+        "Mat_Chassis_Charcoal",
+        "Mat_Metal_Rim",
+        "Mat_Light_Amber",
+        "Mat_FleetLoad_Branding",
+        "Mat_Cargo_Red",
+        "Mat_Light_Front",
+        "Mat_Glass_Dark",
+        "Mat_Cargo_Floor",
+        "Mat_Cargo_Interior",
+        "Mat_Light_Red",
+        "Mat_Tire_Rubber"
+      ],
+      "triangle_count": 21784,
+      "vertex_count": 29218,
+      "file_size_bytes": 988900,
+      "compression": "none (self-contained standard glTF 2.0 GLB; no Draco or Meshopt decoder required)",
+      "available_animation_clips": [],
+      "recommended_resizing_strategy": {
+        "do_not_scale_root_non_uniformly": true,
+        "summary": "Keep Cab_Group and all 3 axle wheel assemblies (Wheel_Front_*, Wheel_Mid_*, Wheel_Rear_*) unscaled. Compute sx=target_w/2.40, sy=target_h/2.50, sz=target_l/7.60 anchored at Z=+2.45, Y=+1.18.",
+        "floor": "Scale Cargo_Floor in X (sx) and Z (sz) anchored at Z=+2.45; shift rear bumper/lights in -Z by (target_l-7.60).",
+        "side_walls": "Scale Cargo_Wall_Left/Right in Z (sz) and Y (sy) anchored at Z=+2.45, Y=+1.18; offset X to +-(target_w/2 + 0.03).",
+        "front_wall": "Scale Cargo_Wall_Front in X (sx) and Y (sy) anchored at Z=+2.45, Y=+1.18.",
+        "roof": "Scale Cargo_Roof in X (sx) and Z (sz) anchored at Z=+2.45; set Y to (1.18+target_h).",
+        "rear_doors": "Scale Door_Rear_Left/Right in X (sx) and Y (sy); translate doors and Rear_Door_Pivot_* to (+-(target_w/2+0.06), 1.18+target_h/2, 2.45-target_l-0.04).",
+        "bounds_and_entry": "Update Cargo_Origin (-target_w/2, 1.18, 2.45-target_l), Cargo_Max (+target_w/2, 1.18+target_h, 2.45), Cargo_Center midpoint, and Cargo_Entry (0, 1.18, 2.45-target_l)."
+      },
+      "known_limitations": [
+        "No Supabase seed row exists for heavy_duty yet; dimensions represent nominal 6x4 rigid truck category proportions (760 x 240 x 250 cm).",
+        "Uses 3 axles (10 tires total) with tandem dual rear wheels and double cam lock bars per rear door.",
+        "No embedded animation clips; Three.js + GSAP drive rear doors and cargo placement.",
+        "Wordmark branding panel uses opaque backing (4:1 aspect); extreme non-uniform Z scaling stretches the decal."
+      ],
+      "catalog_webp_path": "assets/images/3d/vehicles/heavy_duty_truck.webp"
+    },
+    {
+      "vehicle_type": "container",
+      "display_name": "Container Truck",
+      "model_path": "assets/models/trucks/container_truck.glb",
+      "source_blend_path": "design/blender/vehicles/container_truck.blend",
+      "preview_image_path": "design/asset-specs/preview/container_truck_perspective_exterior.png",
+      "preview_images": {
+        "perspective_exterior": "design/asset-specs/preview/container_truck_perspective_exterior.png",
+        "perspective_cutaway": "design/asset-specs/preview/container_truck_perspective_cutaway.png",
+        "top": "design/asset-specs/preview/container_truck_top.png",
+        "left": "design/asset-specs/preview/container_truck_left.png",
+        "right": "design/asset-specs/preview/container_truck_right.png",
+        "rear": "design/asset-specs/preview/container_truck_rear.png"
+      },
+      "units": "meters",
+      "blender_axis_convention": "Right-handed Z-up: X=width (left=+X, right=-X), Y=length (front=-Y, rear=+Y), Z=height (ground=0.0)",
+      "gltf_axis_convention": "Right-handed Y-up: X=width (left=+X, right=-X), Y=height (ground=0.0), Z=length (front=+Z, rear=-Z)",
+      "coordinate_space": "world_local_to_Truck_Root_gltf_yup",
+      "vehicle_dimensions_m": {
+        "length": 14.724,
+        "width_with_mirrors": 2.865,
+        "height": 4.033
+      },
+      "cargo_dimensions_m": {
+        "length": 12,
+        "width": 2.35,
+        "height": 2.69,
+        "nominal_source": "supabase/seed.sql DEMO-F05 40-ft HC ISO (1200 x 235 x 269 cm)"
+      },
+      "cargo_bounds_min": {
+        "x": -1.175,
+        "y": 1.26,
+        "z": -7.55
+      },
+      "cargo_bounds_max": {
+        "x": 1.175,
+        "y": 3.95,
+        "z": 4.45
+      },
+      "cargo_origin_node": "Cargo_Origin",
+      "cargo_entry_node": "Cargo_Entry",
+      "root_node": "Truck_Root",
+      "cabin_group_node": "Cab_Group",
+      "chassis_group_node": "Chassis_Group",
+      "wheel_group_node": "Wheels_Group",
+      "wheel_nodes": [
+        "Wheel_Tractor_Front_Left",
+        "Wheel_Tractor_Front_Right",
+        "Wheel_Tractor_Rear_Left",
+        "Wheel_Tractor_Rear_Right",
+        "Wheel_Trailer_Axle1_Left",
+        "Wheel_Trailer_Axle1_Right",
+        "Wheel_Trailer_Axle2_Left",
+        "Wheel_Trailer_Axle2_Right",
+        "Wheel_Trailer_Axle3_Left",
+        "Wheel_Trailer_Axle3_Right"
+      ],
+      "cargo_compartment_group_node": "Cargo_Compartment_Group",
+      "cargo_floor_node": "Cargo_Floor",
+      "hideable_wall_nodes": [
+        "Cargo_Wall_Left",
+        "Cargo_Wall_Right",
+        "Cargo_Wall_Front"
+      ],
+      "roof_node": "Cargo_Roof",
+      "rear_door_nodes": [
+        "Door_Rear_Left",
+        "Door_Rear_Right"
+      ],
+      "rear_door_pivot_nodes": [
+        "Rear_Door_Pivot_Left",
+        "Rear_Door_Pivot_Right"
+      ],
+      "attachment_points_gltf_m": {
+        "Cargo_Origin": [
+          -1.175,
+          1.26,
+          -7.55
+        ],
+        "Cargo_Max": [
+          1.175,
+          3.95,
+          4.45
+        ],
+        "Cargo_Center": [
+          0.0,
+          2.605,
+          -1.55
+        ],
+        "Cargo_Entry": [
+          0.0,
+          1.26,
+          -7.55
+        ],
+        "Rear_Door_Pivot_Left": [
+          1.235,
+          2.605,
+          -7.59
+        ],
+        "Rear_Door_Pivot_Right": [
+          -1.235,
+          2.605,
+          -7.59
+        ]
+      },
+      "rear_door_open_rotation_gltf": {
+        "axis": "Y",
+        "Door_Rear_Left_open_rad": -2.0595,
+        "Door_Rear_Right_open_rad": 2.0595,
+        "note": "Rotating Door_Rear_Left negatively around +Y and Door_Rear_Right positively around +Y swings both leaves outward away from the rear opening (~118 deg). Pivots match Rear_Door_Pivot_Left and Rear_Door_Pivot_Right."
+      },
+      "material_count": 12,
+      "material_names": [
+        "Mat_Cab_White",
+        "Mat_Chassis_Charcoal",
+        "Mat_Metal_Rim",
+        "Mat_Light_Amber",
+        "Mat_FleetLoad_Branding",
+        "Mat_Cargo_Red",
+        "Mat_Light_Front",
+        "Mat_Glass_Dark",
+        "Mat_Cargo_Floor",
+        "Mat_Cargo_Interior",
+        "Mat_Light_Red",
+        "Mat_Tire_Rubber"
+      ],
+      "triangle_count": 28172,
+      "vertex_count": 37836,
+      "file_size_bytes": 1247504,
+      "compression": "none (self-contained standard glTF 2.0 GLB; no Draco or Meshopt decoder required)",
+      "available_animation_clips": [],
+      "recommended_resizing_strategy": {
+        "do_not_scale_root_non_uniformly": true,
+        "summary": "Keep semi-tractor cab and all 5 wheel axles unscaled. Compute sx=target_w/2.35, sy=target_h/2.69, sz=target_l/12.00 anchored at container front bulkhead Z=+4.45, Y=+1.26.",
+        "floor": "Scale Cargo_Floor in X (sx) and Z (sz) anchored at Z=+4.45; shift rear trailer bumper/lights in -Z by (target_l-12.00).",
+        "side_walls": "Scale Cargo_Wall_Left/Right in Z (sz) and Y (sy) anchored at Z=+4.45, Y=+1.26; offset X to +-(target_w/2 + 0.03).",
+        "front_wall": "Scale Cargo_Wall_Front in X (sx) and Y (sy) anchored at Z=+4.45, Y=+1.26.",
+        "roof": "Scale Cargo_Roof in X (sx) and Z (sz) anchored at Z=+4.45; set Y to (1.26+target_h).",
+        "rear_doors": "Scale Door_Rear_Left/Right in X (sx) and Y (sy); translate doors and Rear_Door_Pivot_* to (+-(target_w/2+0.06), 1.26+target_h/2, 4.45-target_l-0.04).",
+        "bounds_and_entry": "Update Cargo_Origin (-target_w/2, 1.26, 4.45-target_l), Cargo_Max (+target_w/2, 1.26+target_h, 4.45), Cargo_Center midpoint, and Cargo_Entry (0, 1.26, 4.45-target_l)."
+      },
+      "known_limitations": [
+        "Nominal dimensions match DEMO-F05 40-ft High-Cube ISO container (1200 x 235 x 269 cm) as a category model.",
+        "Semi-tractor + skeletal tri-axle trailer (5 axles, 18 tires); trailer wheel hubs use streamlined geometry to keep mobile triangle budget at 28,172 tris and GLB at 1.25 MB.",
+        "Articulation (tractor vs trailer yaw) is fixed straight in the base GLB; future runtime articulation would require parenting trailer nodes separately in Three.js.",
+        "No embedded animation clips; Three.js + GSAP drive rear doors and cargo placement.",
+        "Wordmark branding panel uses opaque backing (4:1 aspect); extreme non-uniform Z scaling stretches the decal."
+      ],
+      "catalog_webp_path": "assets/images/3d/vehicles/container_truck.webp"
+    }
+  ],
+  "cargo_assets": [
+    {
+      "asset_type": "cargo_box_unit",
+      "node_name": "Cargo_Box_Unit",
+      "model_path": "assets/models/cargo/cargo_box_unit.glb",
+      "source_blend_path": "design/blender/cargo/cargo_box_unit.blend",
+      "dimensions_m_gltf": {
+        "width_x": 1.0,
+        "height_y": 1.0,
+        "length_z": 1.0
+      },
+      "center_offset_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "is_runtime_recolorable": true,
+      "material_count": 1,
+      "material_names": [
+        "Mat_Cargo_Unit_Recolorable"
+      ],
+      "triangle_count": 108,
+      "file_size_bytes": 3936,
+      "reimport_ok": true
+    },
+    {
+      "asset_type": "cardboard_box",
+      "node_name": "Cardboard_Box",
+      "model_path": "assets/models/cargo/cardboard_box.glb",
+      "source_blend_path": "design/blender/cargo/cardboard_box.blend",
+      "dimensions_m_gltf": {
+        "width_x": 0.4225,
+        "height_y": 0.4025,
+        "length_z": 0.606
+      },
+      "center_offset_m": [
+        0.0012,
+        0.0012,
+        -0.0
+      ],
+      "is_runtime_recolorable": false,
+      "material_count": 4,
+      "material_names": [
+        "Mat_Cargo_Kraft",
+        "Mat_Cargo_Tape",
+        "Mat_Chassis_Charcoal",
+        "Mat_Label_OffWhite"
+      ],
+      "triangle_count": 244,
+      "file_size_bytes": 11916,
+      "reimport_ok": true
+    },
+    {
+      "asset_type": "small_parcel",
+      "node_name": "Small_Parcel",
+      "model_path": "assets/models/cargo/small_parcel.glb",
+      "source_blend_path": "design/blender/cargo/small_parcel.blend",
+      "dimensions_m_gltf": {
+        "width_x": 0.2625,
+        "height_y": 0.183,
+        "length_z": 0.365
+      },
+      "center_offset_m": [
+        -0.0012,
+        0.0015,
+        -0.0
+      ],
+      "is_runtime_recolorable": false,
+      "material_count": 4,
+      "material_names": [
+        "Mat_Cargo_Kraft",
+        "Mat_Chassis_Charcoal",
+        "Mat_Label_OffWhite",
+        "Mat_Cargo_Red"
+      ],
+      "triangle_count": 180,
+      "file_size_bytes": 10396,
+      "reimport_ok": true
+    },
+    {
+      "asset_type": "wooden_crate",
+      "node_name": "Wooden_Crate",
+      "model_path": "assets/models/cargo/wooden_crate.glb",
+      "source_blend_path": "design/blender/cargo/wooden_crate.blend",
+      "dimensions_m_gltf": {
+        "width_x": 0.606,
+        "height_y": 0.556,
+        "length_z": 0.806
+      },
+      "center_offset_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "is_runtime_recolorable": false,
+      "material_count": 3,
+      "material_names": [
+        "Mat_Wood_Light",
+        "Mat_Wood_Frame",
+        "Mat_Chassis_Charcoal"
+      ],
+      "triangle_count": 1300,
+      "file_size_bytes": 78528,
+      "reimport_ok": true
+    },
+    {
+      "asset_type": "plastic_crate",
+      "node_name": "Plastic_Crate",
+      "model_path": "assets/models/cargo/plastic_crate.glb",
+      "source_blend_path": "design/blender/cargo/plastic_crate.blend",
+      "dimensions_m_gltf": {
+        "width_x": 0.4,
+        "height_y": 0.32,
+        "length_z": 0.6
+      },
+      "center_offset_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "is_runtime_recolorable": false,
+      "material_count": 2,
+      "material_names": [
+        "Mat_Cargo_Blue",
+        "Mat_Chassis_Charcoal"
+      ],
+      "triangle_count": 924,
+      "file_size_bytes": 55912,
+      "reimport_ok": true
+    },
+    {
+      "asset_type": "wooden_pallet",
+      "node_name": "Wooden_Pallet",
+      "model_path": "assets/models/cargo/wooden_pallet.glb",
+      "source_blend_path": "design/blender/cargo/wooden_pallet.blend",
+      "dimensions_m_gltf": {
+        "width_x": 1.0,
+        "height_y": 0.15,
+        "length_z": 1.2
+      },
+      "center_offset_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "is_runtime_recolorable": false,
+      "material_count": 2,
+      "material_names": [
+        "Mat_Wood_Light",
+        "Mat_Wood_Frame"
+      ],
+      "triangle_count": 968,
+      "file_size_bytes": 58384,
+      "reimport_ok": true
+    }
+  ],
+  "ui_illustrations": {
+    "vehicles": [
+      "assets/images/3d/vehicles/pickup.webp",
+      "assets/images/3d/vehicles/box_truck.webp",
+      "assets/images/3d/vehicles/light_duty_truck.webp",
+      "assets/images/3d/vehicles/medium_duty_truck.webp",
+      "assets/images/3d/vehicles/heavy_duty_truck.webp",
+      "assets/images/3d/vehicles/container_truck.webp"
+    ],
+    "cargo": [
+      "assets/images/3d/cargo/cardboard_boxes.webp",
+      "assets/images/3d/cargo/crates.webp",
+      "assets/images/3d/cargo/parcels.webp",
+      "assets/images/3d/cargo/pallets.webp"
+    ],
+    "environments": [
+      "assets/images/3d/environments/warehouse.webp",
+      "assets/images/3d/environments/loading_dock.webp",
+      "assets/images/3d/environments/distribution_center.webp",
+      "assets/images/3d/environments/logistics_yard.webp",
+      "assets/images/3d/environments/truck_and_warehouse.webp"
+    ]
+  },
+  "environment_source_blends": [
+    "design/blender/environments/warehouse.blend",
+    "design/blender/environments/loading_dock.blend",
+    "design/blender/environments/distribution_center.blend",
+    "design/blender/environments/logistics_yard.blend",
+    "design/blender/environments/truck_and_warehouse.blend"
+  ]
+}

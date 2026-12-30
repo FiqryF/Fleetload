@@ -33,10 +33,32 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/profil',
         builder: (_, _) => ProfileScreen(auth: auth),
       ),
+      for (final entry in secondaryRoleTabs.entries)
+        for (final tab in entry.value)
+          GoRoute(
+            path: rolePath(entry.key, tab.segment),
+            builder: (context, _) => Scaffold(
+              appBar: AppBar(
+                title: const Brand(),
+                leading: BackButton(
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(rolePath(entry.key, 'beranda'));
+                    }
+                  },
+                ),
+              ),
+              body: SafeArea(
+                top: false,
+                child: RolePage(role: entry.key, tab: tab),
+              ),
+            ),
+          ),
       for (final entry in roleTabs.entries)
         StatefulShellRoute.indexedStack(
-          builder: (_, _, shell) =>
-              RoleShell(role: entry.key, shell: shell, auth: auth),
+          builder: (_, _, shell) => RoleShell(role: entry.key, shell: shell),
           branches: [
             for (final tab in entry.value)
               StatefulShellBranch(

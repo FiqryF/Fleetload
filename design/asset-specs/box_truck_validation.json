@@ -1,0 +1,125 @@
+{
+  "glb_path": "c:\\Users\\User\\Documents\\Fleetload\\assets\\models\\trucks\\box_truck.glb",
+  "glb_version": 2,
+  "file_size_bytes": 920600,
+  "total_nodes": 31,
+  "missing_required_nodes": [],
+  "generic_node_names": [],
+  "extensions_required": [],
+  "has_draco_or_meshopt": false,
+  "gltf_materials": [
+    "Mat_Cab_White",
+    "Mat_Chassis_Charcoal",
+    "Mat_Metal_Rim",
+    "Mat_Light_Amber",
+    "Mat_FleetLoad_Branding",
+    "Mat_Cargo_Red",
+    "Mat_Light_Front",
+    "Mat_Glass_Dark",
+    "Mat_Cargo_Floor",
+    "Mat_Cargo_Interior",
+    "Mat_Light_Red",
+    "Mat_Tire_Rubber"
+  ],
+  "gltf_material_count": 12,
+  "reimported_mesh_count": 19,
+  "reimported_material_count": 12,
+  "reimported_vertex_count": 26456,
+  "reimported_triangle_count": 20716,
+  "animation_clips": [],
+  "bbox_blender_min": [
+    -1.1825,
+    -3.1555,
+    0.0
+  ],
+  "bbox_blender_max": [
+    1.1825,
+    3.158,
+    2.951
+  ],
+  "bbox_gltf_min": [
+    -1.1825,
+    0.0,
+    -3.158
+  ],
+  "bbox_gltf_max": [
+    1.1825,
+    2.951,
+    3.1555
+  ],
+  "vehicle_dimensions_m": {
+    "length": 6.313,
+    "width_with_mirrors": 2.365,
+    "height": 2.951
+  },
+  "cargo_bounds_gltf": {
+    "min": [
+      -0.95,
+      0.92,
+      -3.06
+    ],
+    "max": [
+      0.95,
+      2.87,
+      1.24
+    ],
+    "measured_width_x": 1.9,
+    "measured_height_y": 1.95,
+    "measured_length_z": 4.3
+  },
+  "attachment_nodes_gltf": {
+    "Cargo_Origin": [
+      -0.95,
+      0.92,
+      -3.06
+    ],
+    "Cargo_Max": [
+      0.95,
+      2.87,
+      1.24
+    ],
+    "Cargo_Center": [
+      0.0,
+      1.895,
+      -0.91
+    ],
+    "Cargo_Entry": [
+      0.0,
+      0.92,
+      -3.06
+    ],
+    "Rear_Door_Pivot_Left": [
+      1.01,
+      1.895,
+      -3.1
+    ],
+    "Rear_Door_Pivot_Right": [
+      -1.01,
+      1.895,
+      -3.1
+    ],
+    "Wheel_Front_Left": [
+      0.84,
+      0.39,
+      2.18
+    ],
+    "Wheel_Front_Right": [
+      -0.84,
+      0.39,
+      2.18
+    ],
+    "Wheel_Rear_Left": [
+      0.72,
+      0.39,
+      -1.55
+    ],
+    "Wheel_Rear_Right": [
+      -0.72,
+      0.39,
+      -1.55
+    ]
+  },
+  "interior_intruding_vertex_count": 0,
+  "interior_intrusion_samples": [],
+  "reimport_ok": true
+}

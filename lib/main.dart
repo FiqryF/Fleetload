@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -19,17 +21,16 @@ Future<void> main() async {
   }
 
   try {
-    await Supabase.initialize(
-      url: config.url,
-      publishableKey: config.clientKey,
-    );
-    final cache = await AccountCache.initialize();
+    final (supabase, cache) = await (
+      Supabase.initialize(url: config.url, publishableKey: config.clientKey),
+      AccountCache.initialize(),
+    ).wait;
     runApp(
       ProviderScope(
         overrides: [
           cacheProvider.overrideWithValue(cache),
           authRepositoryProvider.overrideWithValue(
-            SupabaseAuthRepository(Supabase.instance.client),
+            SupabaseAuthRepository(supabase.client),
           ),
         ],
         child: const FleetLoadApp(),

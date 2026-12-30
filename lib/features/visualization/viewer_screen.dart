@@ -72,16 +72,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       const Text(
         'Model dan kotak contoh. Seret untuk memutar, gulir atau cubit untuk memperbesar.',
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: FleetSpace.md),
       DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: borderGray)),
+        decoration: BoxDecoration(
+          border: Border.all(color: FleetColors.border),
+        ),
         child: SizedBox(
-          height: MediaQuery.sizeOf(context).width >= 740 ? 430 : 300,
+          height: MediaQuery.sizeOf(context).width >= FleetSpace.desktop
+              ? 430
+              : 300,
           width: double.infinity,
           child: ViewerSurface(commands: _commands),
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: FleetSpace.md),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -92,9 +96,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(44, 44),
-                  foregroundColor: charcoal,
+                  foregroundColor: FleetColors.ink,
                   backgroundColor: _selected == entry.key
-                      ? orange.withValues(alpha: .16)
+                      ? FleetColors.redWash
                       : null,
                 ),
                 onPressed: () => _selectCamera(entry.key),

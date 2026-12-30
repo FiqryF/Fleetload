@@ -1,0 +1,259 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/router/role_routes.dart';
+import '../../../app/theme/fleet_theme.dart';
+import '../../../core/widgets/ui.dart';
+import '../../auth/domain/profile.dart';
+import '../../inventory/inventory_data.dart';
+import '../data/allocation_repository.dart';
+import '../domain/allocation_models.dart';
+
+/// Read-only view of confirmed allocations assigned to the signed-in driver.
+class DriverAllocationScreen extends ConsumerWidget {
+  const DriverAllocationScreen({super.key, required this.accountId});
+
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(driverAllocationsProvider(accountId));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        async.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: FleetSpace.xxl),
+            child: Center(child: BusyIndicator()),
+          ),
+          error: (error, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InlineNotice(allocationError(error)),
+              const SizedBox(height: FleetSpace.md),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ref.invalidate(driverAllocationsProvider(accountId)),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Muat ulang'),
+              ),
+            ],
+          ),
+          data: (allocations) {
+            if (allocations.isEmpty) {
+              return const EmptyPanel(
+                icon: Icons.inventory_2_outlined,
+                title: 'Belum ada muatan yang ditugaskan',
+                description:
+                    'Alokasi terkonfirmasi untuk kendaraan Anda akan tampil di sini beserta urutan muat.',
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final alloc in allocations) ...[
+                  _DriverAllocationCard(allocation: alloc),
+                  const SizedBox(height: FleetSpace.lg),
+                ],
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: FleetSpace.md),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () =>
+                context.push(rolePath(UserRole.driver, 'visualisasi')),
+            icon: const Icon(Icons.view_in_ar_outlined),
+            label: const Text('Buka pratinjau 3D'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DriverAllocationCard extends StatelessWidget {
+  const _DriverAllocationCard({required this.allocation});
+  final LoadAllocationResult allocation;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final snap = allocation.fleetSnapshot;
+    final vehicleName = (snap['vehicle_name'] ?? 'Armada') as String;
+    final plate = (snap['license_plate'] ?? '-') as String;
+    final comp = allocation.compartmentDimensionsCm;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: FleetColors.ink,
+            borderRadius: FleetRadius.hero,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(FleetSpace.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        allocation.allocationCode ?? 'ALOKASI AKTIF',
+                        style: text.labelMedium?.copyWith(color: FleetColors.warm),
+                      ),
+                    ),
+                    const FleetStatus(
+                      'Terkonfirmasi',
+                      tone: StatusTone.success,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: FleetSpace.sm),
+                Text(
+                  vehicleName,
+                  style: text.headlineSmall?.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: FleetSpace.xs),
+                Text(
+                  '$plate · ${comp.lengthCm}×${comp.widthCm}×${comp.heightCm} cm · maks ${quantityText(allocation.maxPayloadKg)} kg',
+                  style: text.bodyMedium?.copyWith(color: FleetColors.warm),
+                ),
+                const SizedBox(height: FleetSpace.lg),
+                Wrap(
+                  spacing: FleetSpace.xl,
+                  runSpacing: FleetSpace.md,
+                  children: [
+                    _HeroStat(
+                      value: '${allocation.totalAllocatedQuantity} unit',
+                      label: 'Total muatan',
+                    ),
+                    _HeroStat(
+                      value: '${quantityText(allocation.volumeUtilizationPercent)}%',
+                      label: 'Utilisasi volume',
+                    ),
+                    _HeroStat(
+                      value: '${quantityText(allocation.weightUtilizationPercent)}%',
+                      label: 'Utilisasi berat',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: FleetSpace.md),
+        FleetPanel(
+          padding: const EdgeInsets.all(FleetSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Urutan muat (hanya baca)', style: text.titleMedium),
+              const SizedBox(height: FleetSpace.xs),
+              Text(
+                'Muat dari angka terkecil (dinding depan) menuju pintu belakang.',
+                style: text.bodySmall?.copyWith(color: FleetColors.muted),
+              ),
+              const SizedBox(height: FleetSpace.md),
+              for (final unit in allocation.allocatedUnits) ...[
+                _PlacementRow(unit: unit),
+                const Divider(height: FleetSpace.lg),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: text.titleLarge?.copyWith(
+            color: Colors.white,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        Text(label, style: text.bodySmall?.copyWith(color: FleetColors.warm)),
+      ],
+    );
+  }
+}
+
+class _PlacementRow extends StatelessWidget {
+  const _PlacementRow({required this.unit});
+  final PlacedCargoUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: FleetColors.redWash,
+            borderRadius: FleetRadius.control,
+          ),
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Center(
+              child: Text(
+                '#${unit.loadingOrder}',
+                style: text.labelMedium?.copyWith(color: FleetColors.redDark),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: FleetSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${unit.cargoName} (${unit.cargoCode} · unit ${unit.cargoUnitIndex})',
+                style: text.titleMedium,
+              ),
+              const SizedBox(height: FleetSpace.xs),
+              Text(
+                'Posisi (${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
+                'Ukuran ${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
+                '${quantityText(unit.weightKg)} kg',
+                style: text.bodySmall?.copyWith(color: FleetColors.muted),
+              ),
+              if (unit.isFragile || !unit.isStackable) ...[
+                const SizedBox(height: FleetSpace.xs),
+                Wrap(
+                  spacing: FleetSpace.xs,
+                  children: [
+                    if (unit.isFragile)
+                      const FleetStatus('Pecah belah', tone: StatusTone.warning),
+                    if (!unit.isStackable)
+                      const FleetStatus('Jangan ditumpuk', tone: StatusTone.neutral),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

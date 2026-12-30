@@ -1,0 +1,89 @@
+{
+  "slug": "pickup",
+  "glb_path": "c:\\Users\\User\\Documents\\Fleetload\\assets\\models\\trucks\\pickup.glb",
+  "glb_version": 2,
+  "file_size_bytes": 565488,
+  "total_nodes": 28,
+  "missing_required_nodes": [],
+  "generic_node_names": [],
+  "has_draco_or_meshopt": false,
+  "gltf_materials": [
+    "Mat_Cab_White",
+    "Mat_Chassis_Charcoal",
+    "Mat_Metal_Rim",
+    "Mat_Light_Amber",
+    "Mat_FleetLoad_Branding",
+    "Mat_Cargo_Red",
+    "Mat_Light_Front",
+    "Mat_Glass_Dark",
+    "Mat_Cargo_Floor",
+    "Mat_Cargo_Interior",
+    "Mat_Light_Red",
+    "Mat_Tire_Rubber"
+  ],
+  "gltf_material_count": 12,
+  "reimported_mesh_count": 17,
+  "reimported_vertex_count": 15047,
+  "reimported_triangle_count": 12152,
+  "animation_clips": [],
+  "bbox_blender_min": [
+    -1.0425,
+    -2.0259,
+    0.0
+  ],
+  "bbox_blender_max": [
+    1.0425,
+    2.198,
+    1.866
+  ],
+  "vehicle_dimensions_m": {
+    "length": 4.224,
+    "width_with_mirrors": 2.085,
+    "height": 1.866
+  },
+  "cargo_bounds_gltf": {
+    "min": [
+      -0.8,
+      0.72,
+      -2.1
+    ],
+    "max": [
+      0.8,
+      1.82,
+      0.3
+    ],
+    "measured_width_x": 1.6,
+    "measured_height_y": 1.1,
+    "measured_length_z": 2.4
+  },
+  "attachment_nodes_gltf": {
+    "Cargo_Origin": [
+      -0.8,
+      0.72,
+      -2.1
+    ],
+    "Cargo_Max": [
+      0.8,
+      1.82,
+      0.3
+    ],
+    "Cargo_Center": [
+      0.0,
+      1.27,
+      -0.9
+    ],
+    "Cargo_Entry": [
+      0.0,
+      0.72,
+      -2.1
+    ],
+    "Rear_Door_Pivot_Bottom": [
+      0.0,
+      0.72,
+      -2.132
+    ]
+  },
+  "interior_intruding_vertex_count": 0,
+  "interior_intrusion_samples": [],
+  "reimport_ok": true
+}

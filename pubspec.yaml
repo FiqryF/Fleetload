@@ -29,6 +29,10 @@ flutter:
   assets:
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/Manrope-OFL.txt
+    - assets/images/logistics-yard.jpg
+    - assets/images/dispatch-night.jpg
+    - assets/images/fleetload-wordmark.png
+    - assets/images/fleetload-emblem.png
     - visualization/bundle/
   fonts:
     - family: Inter

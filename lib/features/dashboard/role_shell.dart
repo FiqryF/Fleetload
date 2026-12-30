@@ -1,31 +1,24 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
 import '../../core/services/connectivity.dart';
 import '../../core/widgets/ui.dart';
 import '../auth/domain/profile.dart';
-import '../auth/presentation/auth_controller.dart';
 
 class RoleShell extends ConsumerWidget {
-  const RoleShell({
-    super.key,
-    required this.role,
-    required this.shell,
-    required this.auth,
-  });
+  const RoleShell({super.key, required this.role, required this.shell});
 
   final UserRole role;
   final StatefulNavigationShell shell;
-  final AuthController auth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = roleTabs[role]!;
-    final wide = MediaQuery.sizeOf(context).width >= 740;
+    final wide = MediaQuery.sizeOf(context).width >= FleetSpace.desktop;
     final offline =
         ref
             .watch(connectivityProvider)
@@ -35,79 +28,85 @@ class RoleShell extends ConsumerWidget {
         false;
     return Scaffold(
       appBar: AppBar(
-        title: const Brand(),
-        actions: [
-          if (offline)
-            const Tooltip(
-              message: 'Tidak ada koneksi jaringan',
-              child: Icon(Icons.wifi_off),
-            ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 10, start: 6),
-            child: IconButton(
-              tooltip: 'Profil',
-              onPressed: () => context.push('/profil'),
-              icon: const CircleAvatar(
-                backgroundColor: softGray,
-                foregroundColor: charcoal,
-                child: Icon(Icons.person_outline, size: 22),
-              ),
+        toolbarHeight: 68,
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: FleetSpace.lg),
+          child: ContentWidth(
+            child: Row(
+              children: [
+                const Brand(),
+                const Spacer(),
+                if (offline)
+                  const Tooltip(
+                    message: 'Tidak ada koneksi jaringan',
+                    child: Icon(Icons.wifi_off),
+                  ),
+                IconButton(
+                  tooltip: 'Profil',
+                  onPressed: () => context.push('/profil'),
+                  icon: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: FleetColors.alternate,
+                      borderRadius: FleetRadius.control,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(FleetSpace.sm),
+                      child: Icon(Icons.person_outline, size: 20),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: borderGray),
+          child: Divider(height: 1),
         ),
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(bottom: wide ? 96 : 0, child: shell),
-          if (wide)
-            Positioned(
-              bottom: 16,
-              left: 24,
-              right: 24,
-              child: SafeArea(
-                top: false,
-                child: Center(
-                  child: SizedBox(
-                    width: 550,
-                    child: _dock(tabs, floating: true),
-                  ),
+      body: shell,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: wide
+              ? const EdgeInsets.fromLTRB(24, 8, 24, 16)
+              : EdgeInsets.zero,
+          child: ContentWidth(
+            maxWidth: wide ? 610 : FleetSpace.maxContent,
+            child: Material(
+              color: FleetColors.surface,
+              shape: wide
+                  ? const RoundedRectangleBorder(
+                      borderRadius: FleetRadius.panel,
+                      side: BorderSide(color: FleetColors.border),
+                    )
+                  : const Border(top: BorderSide(color: FleetColors.border)),
+              clipBehavior: Clip.antiAlias,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < tabs.length; index++)
+                      Expanded(
+                        child: _DockTab(
+                          tab: tabs[index],
+                          selected: shell.currentIndex == index,
+                          onTap: () => shell.goBranch(
+                            index,
+                            initialLocation: index == shell.currentIndex,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
-        ],
+          ),
+        ),
       ),
-      bottomNavigationBar: wide
-          ? null
-          : SafeArea(top: false, child: _dock(tabs, floating: false)),
     );
   }
-
-  Widget _dock(List<RoleTab> tabs, {required bool floating}) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: borderGray),
-      borderRadius: floating ? BorderRadius.circular(8) : BorderRadius.zero,
-    ),
-    child: Row(
-      children: [
-        for (var index = 0; index < tabs.length; index++)
-          Expanded(
-            child: _DockTab(
-              tab: tabs[index],
-              selected: shell.currentIndex == index,
-              onTap: () => shell.goBranch(
-                index,
-                initialLocation: index == shell.currentIndex,
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 class _DockTab extends StatelessWidget {
@@ -122,46 +121,48 @@ class _DockTab extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    selected: selected,
-    button: true,
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 60),
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: selected
-                ? orange.withValues(alpha: .11)
-                : Colors.transparent,
-            border: Border(
-              top: BorderSide(
-                color: selected ? orange : Colors.transparent,
-                width: 3,
+  Widget build(BuildContext context) {
+    final color = selected ? FleetColors.redDark : FleetColors.muted;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: selected ? FleetColors.redWash : FleetColors.surface,
+          border: Border(
+            top: BorderSide(
+              color: selected ? FleetColors.red : Colors.transparent,
+              width: 2,
+            ),
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 62),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: FleetSpace.sm,
+                horizontal: 2,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(tab.icon, size: 21, color: color),
+                  const SizedBox(height: FleetSpace.xs),
+                  Text(
+                    tab.label,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: color),
+                  ),
+                ],
               ),
             ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(tab.icon, size: 21, color: charcoal),
-              const SizedBox(height: 3),
-              Text(
-                tab.label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: charcoal,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

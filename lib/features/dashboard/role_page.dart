@@ -2,10 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
+import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/ui.dart';
-import '../auth/presentation/auth_controller.dart';
+import '../allocation/presentation/allocation_screen.dart';
+import '../allocation/presentation/driver_allocation_screen.dart';
 import '../auth/domain/profile.dart';
+import '../auth/presentation/auth_controller.dart';
 import '../visualization/viewer_screen.dart';
+import 'admin_home.dart';
+import '../inventory/inventory_data.dart';
+import '../inventory/inventory_screen.dart';
+import 'operations_home.dart';
 
 class RolePage extends ConsumerWidget {
   const RolePage({super.key, required this.role, required this.tab});
@@ -16,33 +23,89 @@ class RolePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accountId = ref.watch(authControllerProvider).profile?.id;
-    final home = tab.segment == 'beranda';
+    final wide = MediaQuery.sizeOf(context).width >= FleetSpace.desktop;
+    final heading = Theme.of(context).textTheme;
+    final title = switch ((role, tab.segment)) {
+      (UserRole.warehouse, 'beranda') => 'Persiapan muatan',
+      (UserRole.driver, 'beranda') => 'Perjalanan saya',
+      _ => tab.label,
+    };
+
     return SingleChildScrollView(
       key: PageStorageKey((role, tab.segment)),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.symmetric(
+        horizontal: wide ? FleetSpace.xxl : FleetSpace.lg,
+        vertical: wide ? FleetSpace.xxl : FleetSpace.xl,
+      ),
       child: ContentWidth(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(role.label, style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
-            Text(tab.label, style: Theme.of(context).textTheme.headlineLarge),
-            const SizedBox(height: 24),
-            if (isViewerTab(role, tab.segment) && accountId != null)
-              ViewerScreen(key: ValueKey(accountId), accountId: accountId)
-            else
-              EmptyPanel(
-                icon: tab.icon,
-                title: home
-                    ? 'Belum ada data operasional'
-                    : 'Modul dalam pengembangan',
-                description: home
-                    ? 'Data akan muncul di sini setelah modul operasional tersedia.'
-                    : '${tab.label} tersedia pada tahap pengembangan berikutnya.',
+        child: (role, tab.segment) == (UserRole.admin, 'beranda')
+            ? AdminHome(accountId: accountId)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    role.label,
+                    style: heading.labelMedium?.copyWith(
+                      color: FleetColors.redDark,
+                    ),
+                  ),
+                  const SizedBox(height: FleetSpace.sm),
+                  Text(
+                    title,
+                    style: wide
+                        ? heading.headlineLarge
+                        : heading.headlineMedium,
+                  ),
+                  const SizedBox(height: FleetSpace.xl),
+                  _buildContent(accountId),
+                ],
               ),
-          ],
-        ),
       ),
     );
   }
+
+  Widget _buildContent(String? accountId) => switch ((role, tab.segment)) {
+    (UserRole.warehouse, 'beranda') => WarehouseHome(accountId: accountId),
+    (UserRole.driver, 'beranda') => DriverHome(accountId: accountId),
+    (UserRole.driver, 'muatan') when accountId != null =>
+      DriverAllocationScreen(accountId: accountId),
+    (UserRole.admin, 'alokasi') ||
+    (UserRole.warehouse, 'alokasi') when accountId != null => AllocationScreen(
+      key: ValueKey((accountId, role, 'alokasi')),
+      accountId: accountId,
+      role: role,
+    ),
+    (_, 'armada') || (_, 'muatan') when accountId != null => InventoryScreen(
+      key: ValueKey((accountId, role, tab.segment)),
+      scope: (
+        accountId: accountId,
+        role: role,
+        kind: tab.segment == 'armada'
+            ? InventoryKind.fleet
+            : InventoryKind.cargo,
+      ),
+    ),
+    _ when isViewerTab(role, tab.segment) && accountId != null => LayoutBuilder(
+      builder: (context, box) {
+        final viewer = ViewerScreen(
+          key: ValueKey(accountId),
+          accountId: accountId,
+        );
+        return role == UserRole.driver
+            ? FleetPanel(
+                padding: EdgeInsets.all(
+                  box.maxWidth < 420 ? FleetSpace.md : FleetSpace.xl,
+                ),
+                child: viewer,
+              )
+            : viewer;
+      },
+    ),
+    _ => EmptyPanel(
+      icon: tab.icon,
+      title: 'Modul dalam pengembangan',
+      description:
+          'Belum ada akses operasional untuk ${tab.label.toLowerCase()}.',
+    ),
+  };
 }

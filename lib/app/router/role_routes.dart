@@ -34,16 +34,31 @@ const roleTabs = <UserRole, List<RoleTab>>{
   ],
 };
 
+const secondaryRoleTabs = <UserRole, List<RoleTab>>{
+  UserRole.admin: [
+    RoleTab('muatan', 'Muatan', Icons.inventory_2_outlined),
+    RoleTab('visualisasi', 'Pratinjau 3D', Icons.view_in_ar_outlined),
+  ],
+  UserRole.warehouse: [
+    RoleTab('armada', 'Armada', Icons.local_shipping_outlined),
+    RoleTab('visualisasi', 'Pratinjau 3D', Icons.view_in_ar_outlined),
+  ],
+  UserRole.driver: [
+    RoleTab('armada', 'Armada saya', Icons.local_shipping_outlined),
+    RoleTab('visualisasi', 'Pratinjau muatan', Icons.view_in_ar_outlined),
+  ],
+};
+
 String rolePath(UserRole role, String segment) => '/${role.value}/$segment';
 
-bool isViewerTab(UserRole role, String segment) => switch (role) {
-  UserRole.admin || UserRole.warehouse => segment == 'alokasi',
-  UserRole.driver => segment == 'muatan',
-};
+bool isViewerTab(UserRole role, String segment) => segment == 'visualisasi';
 
 bool _allowedPath(UserRole role, String path) =>
     path == '/profil' ||
-    roleTabs[role]!.any((tab) => path == rolePath(role, tab.segment));
+    [
+      ...roleTabs[role]!,
+      ...secondaryRoleTabs[role]!,
+    ].any((tab) => path == rolePath(role, tab.segment));
 
 String? routeRedirect({
   required Uri uri,
