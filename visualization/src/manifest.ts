@@ -181,6 +181,7 @@ export interface PlacementInput {
   loading_order: number;
   orientation: string;
   weight_kg: number;
+  loading_status?: 'pending' | 'loaded' | 'unloaded';
   is_fragile: boolean;
   is_stackable: boolean;
   position_cm: { x: number; y: number; z: number };

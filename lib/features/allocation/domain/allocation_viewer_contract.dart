@@ -285,6 +285,7 @@ Map<String, Object?> buildAllocationViewerContract({
             'loading_order': unit.loadingOrder,
             'orientation': unit.orientation.code,
             'weight_kg': unit.weightKg,
+            if (unit.loadingStatus != null) 'loading_status': unit.loadingStatus,
             'is_fragile': unit.isFragile,
             'is_stackable': unit.isStackable,
             'position_cm': {

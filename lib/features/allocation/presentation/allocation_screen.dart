@@ -646,6 +646,15 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                 ),
               ],
               if (result.allocationId != null &&
+                  result.status == AllocationStatus.confirmed)
+                FilledButton.icon(
+                  onPressed: () => widget.role == UserRole.admin
+                      ? context.push(rolePath(widget.role, 'loading'))
+                      : context.go(rolePath(widget.role, 'loading')),
+                  icon: const Icon(Icons.qr_code_scanner_outlined),
+                  label: const Text('Buka Verifikasi QR'),
+                ),
+              if (result.allocationId != null &&
                   result.status != AllocationStatus.cancelled)
                 OutlinedButton.icon(
                   onPressed: _submitting ? null : _cancel,

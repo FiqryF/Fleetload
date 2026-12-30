@@ -355,6 +355,8 @@ class PlacedCargoUnit {
     required this.isFragile,
     required this.isStackable,
     required this.loadingOrder,
+    this.qrCode,
+    this.loadingStatus,
   });
 
   final String placementId;
@@ -375,13 +377,19 @@ class PlacedCargoUnit {
   final bool isFragile;
   final bool isStackable;
   final int loadingOrder;
+  final String? qrCode;
+  final String? loadingStatus;
 
   int get maxXCm => positionXCm + placedWidthCm;
   int get maxYCm => positionYCm + placedHeightCm;
   int get maxZCm => positionZCm + placedLengthCm;
   int get volumeCm3 => placedWidthCm * placedHeightCm * placedLengthCm;
 
-  PlacedCargoUnit copyWith({int? loadingOrder}) => PlacedCargoUnit(
+  PlacedCargoUnit copyWith({
+    int? loadingOrder,
+    String? qrCode,
+    String? loadingStatus,
+  }) => PlacedCargoUnit(
     placementId: placementId,
     cargoId: cargoId,
     cargoCode: cargoCode,
@@ -400,6 +408,8 @@ class PlacedCargoUnit {
     isFragile: isFragile,
     isStackable: isStackable,
     loadingOrder: loadingOrder ?? this.loadingOrder,
+    qrCode: qrCode ?? this.qrCode,
+    loadingStatus: loadingStatus ?? this.loadingStatus,
   );
 
   Map<String, Object?> toJson() => {
@@ -446,6 +456,8 @@ class PlacedCargoUnit {
       isFragile: json['is_fragile'] as bool? ?? false,
       isStackable: json['is_stackable'] as bool? ?? true,
       loadingOrder: (json['loading_order'] as num).toInt(),
+      qrCode: json['qr_code'] as String?,
+      loadingStatus: json['loading_status'] as String?,
     );
   }
 }

@@ -16,6 +16,8 @@ import {
 } from './manifest.ts';
 
 export const CATEGORY_COLORS: Record<string, number> = {
+  loaded: 0x347954,
+  unloaded: 0x5488ab,
   general: 0xc49a6c, // Cardboard Brown
   electronics: 0x487bba, // Muted Blue
   food_beverage: 0x548b68, // Muted Green
@@ -69,7 +71,9 @@ export class CargoManager {
     this.edgeGeometry = new EdgesGeometry(this.unitGeometry);
   }
 
-  private getMaterial(category: string, selected: boolean): MeshStandardMaterial {
+  private getMaterial(placement: PlacementInput, selected: boolean): MeshStandardMaterial {
+    const category = placement.loading_status === "loaded" || placement.loading_status === "unloaded"
+      ? placement.loading_status : placement.category;
     const key = Object.hasOwn(CATEGORY_COLORS, category) ? category : 'general';
     const map = selected ? this.selectedMaterials : this.materials;
     let mat = map.get(key);
@@ -94,7 +98,7 @@ export class CargoManager {
     const ordered = [...placements].sort((a, b) => a.loading_order - b.loading_order);
     for (const placement of ordered) {
       const transform = computeGlbPlacement(placement, bounds);
-      const baseMaterial = this.getMaterial(placement.category, false);
+      const baseMaterial = this.getMaterial(placement, false);
 
       const group = new Group();
       group.name = `Cargo_${placement.loading_order}`;
@@ -143,7 +147,7 @@ export class CargoManager {
     for (const entry of this.items) {
       const isSelected = placementId !== null && entry.placementId === placementId;
       entry.mesh.material = isSelected
-        ? this.getMaterial(entry.placement.category, true)
+        ? this.getMaterial(entry.placement, true)
         : entry.baseMaterial;
       entry.edge.material = isSelected ? this.selectedEdgeMaterial : this.edgeMaterial;
       if (isSelected) found = entry.placement;

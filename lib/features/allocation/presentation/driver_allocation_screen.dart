@@ -65,14 +65,23 @@ class DriverAllocationScreen extends ConsumerWidget {
           },
         ),
         const SizedBox(height: FleetSpace.md),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () =>
-                context.push(rolePath(UserRole.driver, 'visualisasi')),
-            icon: const Icon(Icons.view_in_ar_outlined),
-            label: const Text('Buka pratinjau 3D'),
-          ),
+        Wrap(
+          spacing: FleetSpace.sm,
+          runSpacing: FleetSpace.sm,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () =>
+                  context.push(rolePath(UserRole.driver, 'unloading')),
+              icon: const Icon(Icons.qr_code_scanner_outlined),
+              label: const Text('Lihat progres muatan'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  context.push(rolePath(UserRole.driver, 'visualisasi')),
+              icon: const Icon(Icons.view_in_ar_outlined),
+              label: const Text('Buka pratinjau 3D'),
+            ),
+          ],
         ),
       ],
     );
@@ -284,15 +293,30 @@ class _PlacementRow extends StatelessWidget {
                 '${quantityText(unit.weightKg)} kg',
                 style: text.bodySmall?.copyWith(color: FleetColors.muted),
               ),
-              if (unit.isFragile || !unit.isStackable) ...[
+              if (unit.isFragile ||
+                  !unit.isStackable ||
+                  unit.loadingStatus != null) ...[
                 const SizedBox(height: FleetSpace.xs),
                 Wrap(
                   spacing: FleetSpace.xs,
+                  runSpacing: FleetSpace.xs,
                   children: [
+                    if (unit.loadingStatus == 'loaded')
+                      const FleetStatus('Dimuat', tone: StatusTone.warning),
+                    if (unit.loadingStatus == 'unloaded')
+                      const FleetStatus('Dibongkar', tone: StatusTone.success),
+                    if (unit.loadingStatus == 'pending')
+                      const FleetStatus(
+                        'Menunggu muat',
+                        tone: StatusTone.neutral,
+                      ),
                     if (unit.isFragile)
                       const FleetStatus('Pecah belah', tone: StatusTone.warning),
                     if (!unit.isStackable)
-                      const FleetStatus('Jangan ditumpuk', tone: StatusTone.neutral),
+                      const FleetStatus(
+                        'Jangan ditumpuk',
+                        tone: StatusTone.neutral,
+                      ),
                   ],
                 ),
               ],

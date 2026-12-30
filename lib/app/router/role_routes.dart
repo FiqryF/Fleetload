@@ -37,6 +37,7 @@ const roleTabs = <UserRole, List<RoleTab>>{
 const secondaryRoleTabs = <UserRole, List<RoleTab>>{
   UserRole.admin: [
     RoleTab('muatan', 'Muatan', Icons.inventory_2_outlined),
+    RoleTab('loading', 'QR Loading', Icons.qr_code_scanner_outlined),
     RoleTab('visualisasi', 'Pratinjau 3D', Icons.view_in_ar_outlined),
   ],
   UserRole.warehouse: [
@@ -45,6 +46,7 @@ const secondaryRoleTabs = <UserRole, List<RoleTab>>{
   ],
   UserRole.driver: [
     RoleTab('armada', 'Armada saya', Icons.local_shipping_outlined),
+    RoleTab('unloading', 'Progres muatan', Icons.qr_code_scanner_outlined),
     RoleTab('visualisasi', 'Katalog 3D', Icons.view_in_ar_outlined),
   ],
 };

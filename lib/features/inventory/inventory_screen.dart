@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,8 @@ import '../../core/widgets/operations_ui.dart';
 import '../../core/widgets/ui.dart';
 import '../auth/domain/profile.dart';
 import '../dashboard/catalog_preview.dart';
+import '../loading/domain/qr_matrix_encoder.dart';
+import '../loading/presentation/qr_code_widget.dart';
 import 'inventory_data.dart';
 import 'inventory_form.dart';
 
@@ -537,6 +540,10 @@ class _RecordDetail extends ConsumerWidget {
                   ],
                 ),
               ),
+            if (!fleet) ...[
+              const Divider(height: FleetSpace.xl),
+              _CargoQrSection(cargoCode: row.code),
+            ],
           ],
         ),
       ),
@@ -564,6 +571,70 @@ class _RecordDetail extends ConsumerWidget {
             child: const Text('Edit'),
           ),
       ],
+    );
+  }
+}
+
+class _CargoQrSection extends StatelessWidget {
+  const _CargoQrSection({required this.cargoCode});
+  final String cargoCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final payload = cargoQrPayload(cargoCode);
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: FleetColors.background,
+        borderRadius: FleetRadius.panel,
+        border: Border.all(color: FleetColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(FleetSpace.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            FleetQrCode(data: payload, size: 104),
+            const SizedBox(width: FleetSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('QR katalog muatan', style: text.titleSmall),
+                  const SizedBox(height: FleetSpace.xs),
+                  SelectableText(
+                    payload,
+                    style: text.labelMedium?.copyWith(
+                      color: FleetColors.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: FleetSpace.xs),
+                  Text(
+                    'Kode katalog. Buka alokasi terkonfirmasi untuk mencetak label setiap unit.',
+                    style: text.bodySmall?.copyWith(color: FleetColors.muted),
+                  ),
+                  const SizedBox(height: FleetSpace.xs),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: payload));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Kode QR muatan disalin.'),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy_outlined, size: 16),
+                    label: const Text('Salin kode'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

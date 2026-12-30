@@ -452,7 +452,7 @@ Total 6 GLB kargo: **213,9 KB** (seluruhnya `reimport_ok: true`, tanpa Draco/Mes
 
 ## Phase 2.3.2 — Smart Load Allocation Algorithm (Selesai dengan Catatan Migrasi Remote)
 
-Tanggal penyelesaian: 30 Desember 2026  
+Tanggal penyelesaian: 30 Desember 2026
 Status fase: **PARTIAL (siap operasional lokal & build rilis; migrasi `20261230070000_load_allocations.sql` teruji penuh di PostgreSQL lokal PGlite, belum diterapkan ke instance remote Supabase karena Supabase CLI / kredensial DB tidak tersedia pada lingkungan ini)**
 
 ### Ringkasan implementasi
@@ -603,7 +603,7 @@ Migrasi baru: `supabase/migrations/20261230070000_load_allocations.sql`
 
 ## Phase 2.3.3 — Three.js Integration & Cargo Animation (Selesai dengan Catatan Perangkat Fisik Android & Migrasi Remote)
 
-Tanggal penyelesaian: 30 Desember 2026  
+Tanggal penyelesaian: 30 Desember 2026
 Status fase: **PARTIAL (implementasi penuh, verifikasi visual & performa WebGL Chrome lulus, 42/42 tes Flutter lulus, 5/5 tes viewer lulus, build rilis Web & Android APK berhasil; menunggu perangkat/emulator Android live untuk uji WebView langsung dan penerapan migrasi SQL `20261230070000_load_allocations.sql` pada Supabase remote)**
 
 ### Ringkasan implementasi
@@ -769,7 +769,7 @@ Direktori bukti lokal: `.dart_tool/fleetload-verification/phase233/`
 
 ## Phase 2.3.3 — Integration Fix & Viewer Refinement
 
-Tanggal penyelesaian: 30 Desember 2026  
+Tanggal penyelesaian: 30 Desember 2026
 Status fase: **PASS (Aplikasi Flutter Web & Android Emulator API 36 terverifikasi langsung menggunakan model Blender GLB nyata, tanpa viewer lama, dengan catatan penerapan migrasi remote Supabase & uji perangkat fisik non-emulator tetap tertunda)**
 
 ### Masalah awal yang dilaporkan
@@ -873,4 +873,139 @@ Ditemukan 5 penyebab nyata yang saling berkaitan:
 - **Migrasi remote Supabase:** `supabase/migrations/20261230070000_load_allocations.sql` masih perlu diterapkan manual di Supabase Dashboard SQL Editor agar fitur **Simpan draft** / **Konfirmasi alokasi** dan **Riwayat Alokasi** menyimpan secara permanen di server remote (dan agar uji live **Driver** terkonfirmasi serta konkurensi paralel dua koneksi dapat dijalankan).
 - **Perangkat fisik Android:** Verifikasi live dijalankan pada emulator Android API 36 (`emulator-5554`), bukan ponsel fisik.
 - **Tangkapan layar skrip Web otomatis penuh:** Pengujian skrip otomatis Chrome berhasil memverifikasi login Admin, pembukaan Alokasi, nol string lama, dan render GLB kosong `pickup.glb` (`01_admin_alokasi_empty_1440.png`); langkah gulir otomatis untuk memilih muatan & beralih ke akun Gudang/Pengemudi di skrip Playwright masih perlu penyesuaian offset scroll agar seluruh 14 gambar Web tertangkap otomatis (seluruh tampilan alokasi terhitung sudah diverifikasi secara visual pada live Android Emulator di atas).
-- **Status:** Berhenti di sini untuk persetujuan pengguna sebelum melanjutkan ke **Phase 2.4 (QR Loading & Unloading)**.
+- **Status:** Disetujui pengguna. Dilanjutkan ke **Phase 2.4 (QR Loading & Unloading)**.
+
+
+---
+
+## Phase 2.4 — QR Loading & Unloading (handover awal)
+
+Tanggal penyelesaian: 30 Desember 2026
+Status fase: **PARTIAL PASS** (seluruh implementasi KF-02 Generator QR & KF-05 Verifikasi QR Loading/Unloading, migrasi SQL + audit trail + kontrol urutan tumpuk 3D, tes lokal PGlite, tes unit/widget 55/55, build Web & APK rilis, serta verifikasi visual emulator Android lulus; penutupan penuh menunggu penerapan migrasi remote Supabase `20261230070000` & `20261230080000` dan uji kamera fisik pada perangkat Android nyata).
+
+### Cakupan implementasi
+
+- **KF-02 — Generator QR Muatan:** Setiap item muatan di dialog detail `InventoryScreen` menampilkan label QR `FLCGO:<CARGO_CODE>` yang dapat disalin dan dipindai saat verifikasi operasional.
+- **KF-05 — Verifikasi QR Loading & Unloading:** Alur verifikasi per unit alokasi terkonfirmasi (`FLQR:<ALLOC_CODE>:<ORDER_3DIGITS>:<CARGO_CODE>#<UNIT_INDEX>`) maupun kode tingkat muatan (`FLCGO:<CARGO_CODE>`) dengan pencatatan audit lengkap untuk percobaan **diterima** maupun **ditolak**.
+- **Pelestarian hasil fase sebelumnya:** Viewer Three.js Blender GLB Phase 2.3.3, palet `#A52D26`/`#76241F`/`#1C1C1C`/`#F5F4F1`, tipografi Manrope/Inter, navigasi lima tab utama per peran, dan seluruh aturan otorisasi dipertahankan.
+
+### Encoder QR murni Dart (`lib/features/loading/domain/qr_matrix_encoder.dart`)
+
+- Implementasi **ISO/IEC 18004** murni Dart tanpa dependensi native tambahan (menghindari risiko ketidakcocokan AGP 9.3.1 / Gradle 9.5): **Byte mode**, **ECC Level M**, **Versi 1–10** (hingga 213 byte UTF-8), polinomial primitif `GF(256)` `0x11D`, Reed-Solomon generator/remainder, finder/separator/timing/alignment patterns, format BCH `0x5412`, version info V7+, penempatan zigzag, dan seleksi masker `0..7` berbasis penalti N1–N4.
+- Dirender secara vektor tajam melalui `CustomPainter` (`FleetQrCode`) dengan *quiet zone* standar 4 modul.
+- Diverifikasi dengan tes struktur V1–V10 dan tes *round-trip* independen (membaca balik 15-bit format BCH, memulihkan mask, mengekstrak bitstream zigzag, dan mencocokkan payload string asli secara eksak).
+
+### Skema database & RPC transaksional (`supabase/migrations/20261230080000_qr_loading_unloading.sql`)
+
+| Komponen | Perubahan |
+| --- | --- |
+| `public.load_allocation_items` | Menambahkan kolom `qr_code` (unik case-insensitive, terisi otomatis via trigger `fleetload_private.assign_allocation_item_qr()`), `loading_status` (`pending`/`loaded`/`unloaded`), `loaded_at`, `loaded_by`, `unloaded_at`, `unloaded_by`, beserta constraint konsistensi timestamp/pelaku. |
+| `public.qr_scan_logs` | Tabel audit *append-only* (`scan_type`: `load`/`unload`, `scan_result`: `accepted`/`rejected`, `verification_method`: `qr_camera`/`manual_code`, `scanned_code`, `rejection_reason`, `scanned_by`, `scanned_at`, `notes`). RLS aktif; hak tulis langsung dicabut dari `anon`/`authenticated`. |
+| `public.cancel_load_allocation(...)` | Diperketat agar alokasi terkonfirmasi **tidak dapat dibatalkan** setelah minimal satu unit memiliki `loading_status <> 'pending'` (errcode `23514`). |
+| `public.verify_qr_loading_scan(...)` | Khusus `admin`/`warehouse_staff` aktif (`42501` bagi lainnya). Memvalidasi status alokasi `confirmed`, mencocokkan `qr_code`/`placement_id`/`FLCGO:`, menolak `CODE_NOT_IN_ALLOCATION`, `DUPLICATE_LOAD`, `ALREADY_UNLOADED`, dan **ketergantungan penopang 3D** (`SUPPORT_NOT_LOADED` beserta `#loading_order` penghalang). Mencatat penolakan maupun penerimaan ke `qr_scan_logs`. Mempromosikan `cargos.status = 'loaded'` hanya bila seluruh kuantitas muatan telah dimuat. |
+| `public.verify_qr_unloading_scan(...)` | Terbuka untuk `admin`/`warehouse_staff` aktif dan `driver` aktif **hanya untuk armada penugasannya** (`42501` untuk armada lain). Mendukung urutan LIFO untuk `FLCGO:`, menolak `NOT_LOADED_YET`, `DUPLICATE_UNLOAD`, dan **ketergantungan tumpuk terbalik 3D** (`UPPER_CARGO_STILL_LOADED`). Mempromosikan `cargos.status = 'unloaded'` hanya bila seluruh kuantitas telah dibongkar. |
+
+### Matriks izin peran
+
+| Peran | Akses QR |
+| --- | --- |
+| Admin Logistik | `admin/loading` (dari dashboard & tombol alokasi terkonfirmasi): mode **Muat & Bongkar**, lihat seluruh `qr_scan_logs`, cetak/salin label QR muatan & unit. |
+| Petugas Gudang | Tab **Loading** & **Riwayat**: mode **Muat & Bongkar**, lihat seluruh `qr_scan_logs`, cetak/salin label QR muatan & unit. |
+| Pengemudi | Rute `driver/unloading` (dari `Muatan`) & tab **Riwayat**: terkunci pada mode **Bongkar · Pengemudi** saja untuk alokasi terkonfirmasi pada armada aktifnya; tidak dapat memverifikasi muat atau melihat log armada lain. |
+
+### Strategi pemindai lintas platform
+
+- **Web (`qr_scanner_surface_web.dart`):** Menggunakan `MediaDevices.getUserMedia` (`facingMode: 'environment'`) + `BarcodeDetector` bawaan Chromium dengan *cooldown* 1.500 ms dan pembersihan track kamera saat `dispose`. Bila izin ditolak atau browser tidak mendukung `BarcodeDetector`, menampilkan pesan fallback jelas menuju kolom input/scanner eksternal.
+- **Android / Non-Web (`qr_scanner_surface_stub.dart`):** Mempertahankan stabilitas build AGP 9.3.1 / Gradle 9.5 tanpa plugin kamera native/ML Kit berisiko. Menyertakan `<uses-permission android:name="android.permission.CAMERA" />` opsional (`required="false"`) di `AndroidManifest.xml`, dan secara jujur mengarahkan operator ke **pemindai barcode/QR USB/Bluetooth (HID)** atau **input kode manual** `FLQR`/`FLCGO`.
+
+### Perbaikan selama verifikasi visual
+
+- Pada uji live emulator terhadap server Supabase remote (sebelum migrasi Phase 2.4 diterapkan), tab `Loading` dan `Riwayat` sempat menampilkan spinner berulang karena perilaku *exponential retry* bawaan `FutureProvider` di Riverpod 3. Ditambahkan callback `retry` (`_noRetryForSchemaOrAuth`) pada `loading_repository.dart` agar `LoadingSchemaUnavailable` dan `LoadingAccessDenied` langsung menampilkan pesan informatif + tombol `Muat ulang`.
+
+### Berkas yang dibuat / diubah
+
+- Baru: `supabase/migrations/20261230080000_qr_loading_unloading.sql`, `supabase/tests/qr_loading_unloading.sql`, `.dart_tool/fleetload-verification/phase24_postgres.mjs`
+- Baru: `lib/features/loading/domain/{qr_matrix_encoder,loading_models}.dart`, `lib/features/loading/data/loading_repository.dart`
+- Baru: `lib/features/loading/presentation/{qr_code_widget,qr_scanner_surface,qr_scanner_surface_web,qr_scanner_surface_stub,qr_loading_screen,qr_scan_history_screen}.dart`
+- Baru: `test/qr_encoder_test.dart`, `test/support/loading_fixture.dart`, `test/qr_loading_workflow_test.dart`
+- Diubah: `android/app/src/main/AndroidManifest.xml`, `lib/app/router/role_routes.dart`, `lib/features/dashboard/{role_page,admin_home}.dart`, `lib/features/inventory/inventory_screen.dart`, `lib/features/allocation/domain/allocation_models.dart`, `lib/features/allocation/data/allocation_repository.dart`, `lib/features/allocation/presentation/{allocation_screen,driver_allocation_screen}.dart`, `FLEETLOAD_PROJECT_REPORT.md`
+
+### Hasil pengujian & build
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `node .dart_tool/fleetload-verification/phase24_postgres.mjs` | **PASS** (5/5 migrasi, 4/4 suite SQL `profiles`, `fleet_and_cargo`, `load_allocations`, `qr_loading_unloading`, dan idempotensi seed) |
+| `npm --prefix visualization test` | **PASS** (5/5 lulus) |
+| `flutter analyze --no-pub` | **PASS** (`No issues found!`) |
+| `flutter test --no-pub --reporter expanded` | **PASS** (**55/55** lulus, termasuk encoder ISO/IEC 18004 *round-trip*, workflow QR, RBAC, dialog KF-02, dan responsivitas `360/390/430/768/1440 px`) |
+| `flutter build web --no-pub --no-web-resources-cdn --dart-define-from-file=.env` | **PASS** (`68,4s`, *Wasm dry run succeeded*) |
+| `node .dart_tool/fleetload-verification/phase233_web_smoke.mjs` | **PASS** (16/16 aset GLB/WebP/viewer, 0 error di `1440×900` & `390×844`) |
+| `flutter build apk --release --no-pub --dart-define-from-file=.env` (JDK 21 portabel; `jdk-dir` dikembalikan ke JDK 17) | **PASS** (`86,3s`, `build\app\outputs\flutter-apk\app-release.apk`, **58,7 MB**) |
+| Live Android Emulator (`emulator-5554`, `FleetLoad_API_36`) | **PASS** — Bukti di `.dart_tool/fleetload-verification/phase24-app/`: `android_loaded.png` (beranda Gudang), `android_muatan_tab.png` (katalog live), `android_cargo_qr.png` (label QR `FLCGO:DEMO-C05` tajam), `android_loading_fix.png` & `android_riwayat_fix.png` (notice migrasi server tampil instan tanpa spinner) |
+
+### Kriteria penerimaan Phase 2.4
+
+| Kriteria | Status | Bukti |
+| --- | --- | --- |
+| Generator QR muatan (KF-02) | **PASS** | `FleetQrCode` (`FLCGO:DEMO-C05`) terverifikasi visual di emulator & widget test |
+| Generator QR unit alokasi (`FLQR:...`) | **PASS** | Trigger PostgreSQL + `QrLabelDialog` + *round-trip* unit test |
+| Verifikasi QR muat & bongkar (KF-05) | **PASS (Lokal & Fixture)** | 10 skenario SQL PGlite + widget tests; menunggu migrasi remote untuk live DB |
+| Penolakan duplikat & kode salah + audit log | **PASS** | `qr_scan_logs` mencatat `accepted` & `rejected` |
+| Validasi urutan penopang 3D (muat & bongkar) | **PASS** | `SUPPORT_NOT_LOADED` & `UPPER_CARGO_STILL_LOADED` teruji SQL & widget |
+| Blokir pembatalan setelah loading dimulai | **PASS** | `cancel_load_allocation` mengembalikan errcode `23514` |
+| Pemisahan peran Admin / Gudang / Pengemudi | **PASS** | SQL RLS & RPC (`42501`) + widget test mode bongkar khusus pengemudi |
+| Pemindaian kamera langsung Web | **PARTIAL** | Implementasi `getUserMedia` + `BarcodeDetector` selesai; belum diuji dengan kamera fisik nyata |
+| Pemindaian kamera native Android | **PARTIAL** | Build Android menggunakan pemindai HID/input kode manual untuk menjaga stabilitas Gradle 9.5; kamera native ML Kit belum diaktifkan |
+| Build Web & Android rilis | **PASS** | `build/web` (`68,4s`) & `app-release.apk` (`58,7 MB`, `86,3s`) |
+
+---
+
+## Daftar Isu Verifikasi Tertunda untuk Phase 2.7 (Testing & Finalization)
+
+Seluruh item verifikasi terbuka dari Phase 2.1 hingga Phase 2.4 dikonsolidasikan di bawah ini untuk ditutup pada **Phase 2.7**:
+
+| ID | Asal fase | Isu / verifikasi tertunda | Status | Tindak lanjut yang diperlukan |
+| --- | --- | --- | --- | --- |
+| `V-01` | Phase 2.1 | Pendaftaran publik Supabase Auth (`disable_signup: false`) dan status login anonim | Terbuka | Nonaktifkan public signup & verifikasi anonymous sign-in nonaktif di dashboard Supabase Auth. |
+| `V-02` | Phase 2.2 | Temuan Supabase Security Advisor (`rls_auto_enable()` bawaan & *leaked password protection*) | Terbuka | Tinjau kebijakan keamanan auth dan aktifkan proteksi kata sandi bocor bila paket mendukung. |
+| `V-03` | Phase 2.2 | Uji login manual ulang dengan JWT demo aktual pada halaman dashboard setelah seluruh modul aktif | Terbuka | Uji alur end-to-end Admin, Petugas Gudang, dan Pengemudi pada sesi live Supabase. |
+| `V-04` | Phase 2.3.2 | Migrasi alokasi Supabase | Ditutup | Diterapkan bersama dua migrasi QR dan diuji melalui SQL di FleetLoad. |
+| `V-05` | Phase 2.3.2 | Uji konkurensi paralel dua koneksi nyata untuk `confirm_load_allocation` | Terbuka | Jalankan uji race condition 2-session pada PostgreSQL/Supabase nyata (saat ini baru diuji di PGlite single-session). |
+| `V-06` | Phase 2.3.3 | Uji runtime pada **perangkat Android fisik** (non-emulator), termasuk performa GPU, `WebViewWidget` 3D (`container_truck.glb`), dan gestur | Terbuka | Install `app-release.apk` di ponsel Android fisik dan rekam metrik frame/memori. |
+| `V-07` | Phase 2.3.3 | Penyesuaian offset scroll skrip Playwright multi-peran untuk menangkap seluruh 14 screenshot Flutter Web otomatis | Terbuka | Perbaiki skrip `.dart_tool/fleetload-verification/phase233_app_verify.mjs` untuk alur penuh Admin, Gudang, dan Pengemudi. |
+| `V-08` | Phase 2.4 | Migrasi dan uji transaksi QR di Supabase | Ditutup | Alur pengujian rollback lulus di FleetLoad. |
+| `V-09` | Phase 2.4 | Uji kamera fisik dengan label kertas | Terbuka | Uji Web dan Android pada perangkat nyata, termasuk pergantian kamera dan izin. |
+
+
+
+## Phase 2.4 — Verifikasi akhir QR per unit
+
+Bagian ini mencatat implementasi yang aktif. Bagian handover awal mencatat rancangan dan hasil sebelum pembatasan terbaru diterapkan.
+
+- `cargo_units` memberi setiap unit fisik UUID persisten. Label memakai `FLEETLOAD:v1:<uuid>`. Alokasi terkonfirmasi mereservasi unit dan menyimpan hubungan ke posisi 3D. Tes pembatalan sebelum muat dan konfirmasi ulang membuktikan token unit dipakai kembali. QR katalog hanya mengidentifikasi entri katalog.
+- Petugas Gudang aktif menjalankan tahapan mulai muat, selesai muat, izin bongkar, mulai bongkar dan selesai bongkar. Izin bongkar adalah keputusan Gudang untuk fase demo ini. Admin membaca progres dan mencetak label, sementara Pengemudi memantau armada yang ditugaskan.
+- RPC mengunci alokasi dan memeriksa unit, reservasi, status armada dan urutan tumpukan sebelum mengubah progres. Kunci percobaan ulang memungkinkan pengulangan request scan unit yang sama tanpa membuat entri kedua. Audit mencatat hasil diterima dan ditolak. Uji PostgreSQL dua koneksi mengamati koneksi kedua menunggu lock dan menghasilkan satu penerimaan serta satu penolakan duplikat.
+- Antarmuka Flutter memakai logo dan tema FleetLoad, dengan input manual, kamera, pratinjau QR, tombol unduh PNG dan cetak satu atau banyak label. Ekspor PDF A4 memuat logo, nama, kode, nomor unit dan petunjuk penanganan. PNG dan dua label hasil rasterisasi PDF diuji dengan decoder independen.
+- Three.js menerima status unit dari snapshot server. Unit dimuat tampil hijau dan unit dibongkar tampil biru. Animasi dan kontrol viewer hanya mengatur visual. Decoder Web lokal dimuat saat dipakai dan viewer 3D ditutup saat kamera dibuka. Ukuran APK rilis tercatat 80,1 MB setelah penambahan kamera native. Metrik startup, frame dan memori perangkat nyata masih perlu diukur pada Phase 2.8.
+- Migrasi `20261230070000`, `20261230080000` dan `20261230140000` diterapkan dalam satu transaksi di Supabase FleetLoad. SQL Editor mengembalikan `PH24_MIGRATED`, lalu `PH24_REMOTE_TEST_OK` dari uji terisolasi dengan rollback. Konektor mengonfirmasi tabel unit dan audit, tidak ada akses scan oleh anon, dan tabel unit tidak bisa dibaca langsung oleh authenticated. RLS aktif pada empat tabel terkait dan authenticated tidak bisa mengubah kolom status unit atau alokasi secara langsung. Dashboard menunjukkan nol alokasi tersimpan setelah uji.
+- Perubahan berada di modul `lib/features/loading`, perutean peran, inventaris, kontrak viewer, bundel Three.js, konfigurasi Android, aset decoder Web, migrasi dan tes SQL/Flutter. Bukti contoh berada di `.dart_tool/fleetload-verification/phase24-app/`.
+
+| Kriteria | Status | Bukti |
+| --- | --- | --- |
+| AC-01 sampai AC-04 — identitas, token, regenerasi, pratinjau | PASS | SQL lokal dan widget QR. Token tetap sama setelah pembatalan aman dan konfirmasi ulang. |
+| AC-05 sampai AC-07 — simpan PNG, cetak satu dan beberapa label | PARTIAL | PNG dan PDF A4 berhasil dibuat. Alur sistem penyimpanan dan printer fisik belum diverifikasi menyeluruh. |
+| AC-08 — decoding label | PASS | Decoder independen membaca PNG dan kedua QR pada PDF yang diraster. |
+| AC-09 — kamera Web | PARTIAL | Komponen Flutter menerima token dari frame melalui getUserMedia pada Chrome localhost dengan kamera virtual. Tangkapan layar `web-camera.png`. Kamera fisik dan alur dari login hingga RPC belum diuji bersama. |
+| AC-10 — kamera Android | PARTIAL | CameraX/ML Kit membaca token label persis dari kamera virtual pada emulator API 36. Tangkapan layar `android-camera.png`. Pengujian ponsel fisik dan endpoint melalui sesi aplikasi masih terbuka. |
+| AC-11 — izin kamera | PARTIAL | Kamera Android diuji dengan permission runtime diberikan sebelumnya, Web dengan izin kamera pada origin lokal. Siklus penolakan dan pemberian izin ulang belum diverifikasi. |
+| AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. |
+| AC-29 — scan bersamaan | PASS | Dua koneksi PostgreSQL lokal. Satu scan diterima, satu ditolak sebagai duplikat. |
+| AC-30 sampai AC-34 — peran, RLS, RPC dan log | PASS | SQL lokal, uji Supabase dan widget. |
+| AC-35 dan AC-36 — siklus kamera dan gangguan jaringan | PARTIAL | Kamera ditutup saat berpindah mode, alokasi, atau membuka 3D. Kunci retry SQL teruji. Gangguan jaringan perangkat dan seluruh siklus izin belum diuji. |
+| AC-37 dan AC-38 — status Three.js dan viewer GLB | PARTIAL | Kontrak status dan bundel Three.js lulus build, 16 aset rilis Web terdeteksi. Chrome juga memuat enam GLB serta lulus kontrol kamera, cutaway, pemilihan, playback dan disposal. Perubahan warna setelah scan live belum diuji pada kedua platform. |
+| AC-39 dan AC-40 — identitas visual dan layout | PASS | Logo FleetLoad pada PDF, widget 360/390/430/768/1440 px serta boot Web 390×844 dan 1440×900. |
+| AC-41 sampai AC-43 — regresi dan build | PASS | 55 tes regresi Flutter lulus, ditambah satu uji ekspor. 6 tes Three.js lulus. Build Web dan APK rilis berhasil. APK akhir terpasang dan berjalan pada emulator utama `emulator-5554` (Activity cold launch 4,102 detik pada satu pengukuran, tanpa benchmark performa). |
+| AC-44 — Supabase live | PASS | Ketiga migrasi, uji RPC muat/bongkar dan akses peran diverifikasi di proyek FleetLoad. Pengujian dari sesi aplikasi live masih tercatat di V-03. |
+| AC-45 — laporan kumulatif | PASS | Bukti dan status ditambahkan pada laporan ini. |
+
+**Status akhir Phase 2.4: PARTIAL.** Alur SQL, otorisasi, build dan dekoder kamera virtual Web/Android sudah terverifikasi. Pengujian kamera fisik, pencetakan perangkat, serta uji UI dengan akun live tetap terbuka. Phase 2.5 menunggu keputusan pengguna. Technical debt Phase 2.7 mencakup tes perangkat fisik, verifikasi aplikasi terhadap sesi Supabase live, riwayat migrasi CLI untuk perubahan melalui SQL Editor dan pembatasan sumber pesan iframe yang tercatat sebelumnya.

@@ -313,6 +313,9 @@ String allocationError(Object error) {
     if (msg.contains('not currently available')) {
       return 'Armada sedang tidak tersedia untuk alokasi baru.';
     }
+    if (msg.contains('after physical loading has started')) {
+      return 'Alokasi tidak dapat dibatalkan karena proses muat fisik sudah dimulai.';
+    }
     return switch (error.code) {
       '23505' => 'Konflik alokasi aktif terdeteksi. Muat ulang data.',
       '23514' => 'Validasi server menolak penempatan atau perubahan status.',

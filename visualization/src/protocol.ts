@@ -128,6 +128,7 @@ function isValidPlacement(value: unknown): value is PlacementInput {
     isFinitePositive(value.loading_order) &&
     typeof value.orientation === 'string' &&
     isFiniteNonNegative(value.weight_kg) &&
+    (value.loading_status === undefined || ['pending','loaded','unloaded'].some(s => s === value.loading_status)) &&
     typeof value.is_fragile === 'boolean' &&
     typeof value.is_stackable === 'boolean' &&
     isFiniteNonNegative(pos.x) &&

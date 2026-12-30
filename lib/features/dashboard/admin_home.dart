@@ -14,6 +14,7 @@ class AdminHome extends StatelessWidget {
   static const _links = [
     ('armada', 'Armada', Icons.local_shipping_outlined),
     ('muatan', 'Muatan', Icons.inventory_2_outlined),
+    ('loading', 'QR Loading & Unloading', Icons.qr_code_scanner_outlined),
     ('distribusi', 'Distribusi', Icons.route_outlined),
     ('laporan', 'Laporan', Icons.assessment_outlined),
   ];
@@ -44,7 +45,7 @@ class AdminHome extends StatelessWidget {
                   leading: Icon(icon, color: FleetColors.red),
                   title: Text(label),
                   trailing: const Icon(Icons.arrow_forward, size: 18),
-                  onTap: () => segment == 'muatan'
+                  onTap: () => segment == 'muatan' || segment == 'loading'
                       ? context.push(rolePath(UserRole.admin, segment))
                       : context.go(rolePath(UserRole.admin, segment)),
                 ),

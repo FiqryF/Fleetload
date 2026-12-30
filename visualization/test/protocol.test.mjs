@@ -59,3 +59,27 @@ test('protocol rejects malformed, path-traversal, and unknown commands', () => {
     assert.equal(readCommand(input), null);
   }
 });
+
+test('allocation viewer accepts persisted verification statuses and legacy placements', () => {
+  const placement = {
+    placement_id: 'box-1', cargo_id: 'cargo-1', cargo_code: 'C-1',
+    cargo_name: 'Peti', cargo_unit_index: 1, loading_order: 1,
+    category: 'general', orientation: 'WHL', weight_kg: 5,
+    is_fragile: false, is_stackable: true,
+    position_cm: { x: 0, y: 0, z: 0 },
+    dimensions_cm: { width: 20, height: 30, length: 40 },
+  };
+  for (const status of [undefined, 'pending', 'loaded', 'unloaded', 'delivered']) {
+    const payload = {
+      fleet: { vehicle_type: 'box_truck' },
+      compartment_dimensions_cm: { width_cm: 180, height_cm: 180, length_cm: 300 },
+      placements: [{ ...placement, loading_status: status }],
+    };
+    const command = readCommand({ version: 2, type: 'loadAllocation', payload });
+    if (status === 'delivered') {
+      assert.equal(command, null);
+    } else {
+      assert.equal(command.payload.placements[0].loading_status, status);
+    }
+  }
+});

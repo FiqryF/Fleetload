@@ -8,6 +8,8 @@ import '../allocation/presentation/allocation_screen.dart';
 import '../allocation/presentation/driver_allocation_screen.dart';
 import '../auth/domain/profile.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../loading/presentation/qr_loading_screen.dart';
+import '../loading/presentation/qr_scan_history_screen.dart';
 import '../visualization/viewer_screen.dart';
 import 'admin_home.dart';
 import '../inventory/inventory_data.dart';
@@ -72,6 +74,24 @@ class RolePage extends ConsumerWidget {
     (UserRole.admin, 'alokasi') ||
     (UserRole.warehouse, 'alokasi') when accountId != null => AllocationScreen(
       key: ValueKey((accountId, role, 'alokasi')),
+      accountId: accountId,
+      role: role,
+    ),
+    (UserRole.admin, 'loading') ||
+    (UserRole.warehouse, 'loading') when accountId != null => QrLoadingScreen(
+      key: ValueKey((accountId, role, 'loading')),
+      accountId: accountId,
+      role: role,
+    ),
+    (UserRole.driver, 'unloading') when accountId != null => QrLoadingScreen(
+      key: ValueKey((accountId, role, 'unloading')),
+      accountId: accountId,
+      role: UserRole.driver,
+      unloadOnly: true,
+    ),
+    (UserRole.warehouse, 'riwayat') ||
+    (UserRole.driver, 'riwayat') when accountId != null => QrScanHistoryScreen(
+      key: ValueKey((accountId, role, 'riwayat')),
       accountId: accountId,
       role: role,
     ),
