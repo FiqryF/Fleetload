@@ -33,6 +33,11 @@ flutter:
     - assets/images/dispatch-night.jpg
     - assets/images/fleetload-wordmark.png
     - assets/images/fleetload-emblem.png
+    - assets/models/trucks/
+    - assets/models/cargo/
+    - assets/images/3d/vehicles/
+    - assets/images/3d/cargo/
+    - assets/images/3d/environments/
     - visualization/bundle/
   fonts:
     - family: Inter

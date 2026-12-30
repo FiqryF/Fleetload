@@ -1,9 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
-class ViewerSurface extends StatelessWidget {
-  const ViewerSurface({super.key, required this.commands});
+import 'viewer_bridge.dart';
 
-  final ValueNotifier<Map<String, Object?>?> commands;
+class ViewerSurface extends StatelessWidget {
+  const ViewerSurface({
+    super.key,
+    required this.bus,
+    this.onEvent,
+  });
+
+  final ViewerCommandBus bus;
+  final ValueChanged<Map<String, Object?>>? onEvent;
 
   @override
   Widget build(BuildContext context) =>

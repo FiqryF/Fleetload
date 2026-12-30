@@ -165,7 +165,7 @@ class AllocationVehicle {
   final CompartmentDimensions compartment;
   final double maxPayloadKg;
 
-  /// Payload in integer centigrams (0.01 kg) to eliminate floating-point drift.
+  /// Payload in integer units of 0.01 kg (10 grams / decagrams) to eliminate floating-point drift.
   final int maxPayloadCg;
   final String status;
   final bool isActive;
@@ -223,7 +223,7 @@ class CargoCandidate {
   final int lengthCm;
   final double weightKg;
 
-  /// Unit weight in integer centigrams (0.01 kg) to prevent float drift.
+  /// Unit weight in integer units of 0.01 kg (10 grams / decagrams) to prevent float drift.
   final int weightCg;
   final int selectedQuantity;
   final bool isFragile;

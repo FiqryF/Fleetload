@@ -75,8 +75,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapText(tester, 'Hitung alokasi 3D');
-      expect(find.textContaining('2 / 2'), findsOneWidget);
-      expect(find.text('Slot Visualisasi 3D (Fase 2.3.3)'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.text('Langkah 2 / 2'), findsOneWidget);
+      expect(find.text('Cutaway'), findsOneWidget);
+      expect(find.text('Eksterior'), findsOneWidget);
 
       await tapText(tester, 'Simpan draft');
       expect(find.textContaining('Draft alokasi AL-00001 tersimpan'), findsOneWidget);
@@ -108,7 +110,8 @@ void main() {
     await tester.tap(find.byTooltip('Tambah Monitor kerja'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Hitung alokasi 3D');
-    expect(find.textContaining('1 / 1'), findsOneWidget);
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('Langkah 1 / 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

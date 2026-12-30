@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
+import '../../core/widgets/asset_catalog.dart';
 import '../../core/widgets/dispatch_art.dart';
 import '../../core/widgets/ui.dart';
 import '../auth/domain/profile.dart';
@@ -43,14 +44,20 @@ class WarehouseHome extends StatelessWidget {
                 ],
               ),
             );
-            const art = LogisticsArtwork(alignment: Alignment(-.6, .42));
+            final art = Image.asset(
+              environmentAsset('warehouse'),
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) =>
+                  const LogisticsArtwork(alignment: Alignment(-.6, .42)),
+            );
             if (box.maxWidth >= 650) {
               return IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(flex: 4, child: copy),
-                    const Expanded(
+                    Expanded(
                       flex: 5,
                       child: SizedBox(height: 218, child: art),
                     ),
@@ -61,7 +68,7 @@ class WarehouseHome extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 118, child: art),
+                SizedBox(height: 118, child: art),
                 copy,
               ],
             );

@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router/role_routes.dart';
 import '../../../app/theme/fleet_theme.dart';
+import '../../../core/widgets/asset_catalog.dart';
 import '../../../core/widgets/operations_ui.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/profile.dart';
 import '../../inventory/inventory_data.dart';
+import '../../visualization/allocation_viewer_panel.dart';
 import '../data/allocation_repository.dart';
 import '../domain/allocation_models.dart';
-import '../domain/allocation_viewer_contract.dart';
 
 class AllocationScreen extends ConsumerStatefulWidget {
   const AllocationScreen({
@@ -359,7 +360,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
               onPressed: () =>
                   context.push(rolePath(widget.role, 'visualisasi')),
               icon: const Icon(Icons.view_in_ar_outlined, size: 18),
-              label: const Text('Pratinjau PoC 3D'),
+              label: const Text('Katalog 3D Armada'),
             ),
           ],
         ),
@@ -435,9 +436,29 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     );
     final wide = MediaQuery.sizeOf(context).width >= FleetSpace.desktop;
 
+    final selectedFleetRec = fleets
+        .where((f) => f.id == _selectedFleetId)
+        .firstOrNull;
+    final previewFleet =
+        selectedFleetRec ??
+        fleets
+            .where((f) => f.status == 'available' && !confirmedFleetIds.contains(f.id))
+            .firstOrNull ??
+        fleets.firstOrNull;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Focal live 3D vehicle preview before calculation (strictly empty compartment, zero fake cargo).
+        if (_result == null && previewFleet != null) ...[
+          AllocationViewerPanel(
+            accountId: widget.accountId,
+            initialVehicleType: previewFleet.category,
+            showVehicleSwitcher: false,
+            readOnly: true,
+          ),
+          const SizedBox(height: FleetSpace.xl),
+        ],
         if (!lockedResult) ...[
           _StepHeader(
             step: '01',
@@ -593,7 +614,11 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                 : 'Kode ${result.allocationCode} · Status: ${result.status.label}.',
           ),
           const SizedBox(height: FleetSpace.md),
-          _ResultSummarySection(result: result, role: widget.role),
+          _ResultSummarySection(
+            accountId: widget.accountId,
+            result: result,
+            role: widget.role,
+          ),
           const SizedBox(height: FleetSpace.xl),
           _StepHeader(
             step: '05',
@@ -831,7 +856,15 @@ class _FleetChoiceTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      CatalogThumbnail(
+                        assetPath: vehicleCatalogAsset(fleet.category),
+                        fallbackIcon: Icons.local_shipping_outlined,
+                        width: 68,
+                        height: 48,
+                      ),
+                      const SizedBox(width: FleetSpace.sm),
                       Expanded(
                         child: Text(
                           fleet.name,
@@ -962,19 +995,36 @@ class _CargoSelectorRow extends StatelessWidget {
   }
 }
 
-class _ResultSummarySection extends StatelessWidget {
-  const _ResultSummarySection({required this.result, required this.role});
+class _ResultSummarySection extends StatefulWidget {
+  const _ResultSummarySection({
+    required this.accountId,
+    required this.result,
+    required this.role,
+  });
 
+  final String accountId;
   final LoadAllocationResult result;
   final UserRole role;
 
   @override
+  State<_ResultSummarySection> createState() => _ResultSummarySectionState();
+}
+
+class _ResultSummarySectionState extends State<_ResultSummarySection> {
+  String? _selectedPlacementId;
+
+  @override
+  void didUpdateWidget(covariant _ResultSummarySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.result != widget.result) {
+      _selectedPlacementId = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final result = widget.result;
     final text = Theme.of(context).textTheme;
-    final vehicleType =
-        (result.fleetSnapshot['vehicle_type'] ?? 'box_truck') as String;
-    final manifest =
-        kVehicleModelManifest[vehicleType] ?? kVehicleModelManifest['box_truck']!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1045,32 +1095,13 @@ class _ResultSummarySection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: FleetSpace.md),
-        FleetPanel(
-          padding: const EdgeInsets.all(FleetSpace.lg),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.view_in_ar_outlined, color: FleetColors.red),
-              const SizedBox(width: FleetSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Slot Visualisasi 3D (Fase 2.3.3)',
-                      style: text.titleMedium,
-                    ),
-                    const SizedBox(height: FleetSpace.xs),
-                    Text(
-                      'Model siap pakai: ${manifest.modelPath} · Kontrak v$kViewerContractVersion '
-                      '(${result.allocatedUnits.length} koordinat GLB tersiap).',
-                      style: text.bodySmall?.copyWith(color: FleetColors.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        AllocationViewerPanel(
+          accountId: widget.accountId,
+          allocation: result,
+          selectedPlacementId: _selectedPlacementId,
+          onPlacementSelected: (id) =>
+              setState(() => _selectedPlacementId = id),
+          readOnly: result.status != AllocationStatus.draft,
         ),
         if (result.allocatedUnits.isNotEmpty) ...[
           const SizedBox(height: FleetSpace.md),
@@ -1085,45 +1116,68 @@ class _ResultSummarySection extends StatelessWidget {
                 ),
                 const SizedBox(height: FleetSpace.xs),
                 Text(
-                  'Z = 0 adalah dinding depan; urutan menaikkan barang dari bawah & depan ke belakang.',
+                  'Z = 0 adalah dinding depan. Ketuk baris untuk menyorot unit di penampil 3D.',
                   style: text.bodySmall?.copyWith(color: FleetColors.muted),
                 ),
                 const SizedBox(height: FleetSpace.md),
                 for (final unit in result.allocatedUnits) ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          '#${unit.loadingOrder}',
-                          style: text.labelLarge?.copyWith(
-                            color: FleetColors.red,
-                          ),
-                        ),
+                  InkWell(
+                    borderRadius: FleetRadius.control,
+                    onTap: () => setState(
+                      () => _selectedPlacementId =
+                          _selectedPlacementId == unit.placementId
+                          ? null
+                          : unit.placementId,
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: _selectedPlacementId == unit.placementId
+                            ? FleetColors.redWash
+                            : null,
+                        borderRadius: FleetRadius.control,
                       ),
-                      Expanded(
-                        child: Column(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: FleetSpace.xs,
+                          vertical: FleetSpace.xs,
+                        ),
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '${unit.cargoName} (${unit.cargoCode} · unit ${unit.cargoUnitIndex})',
-                              style: text.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                            SizedBox(
+                              width: 40,
+                              child: Text(
+                                '#${unit.loadingOrder}',
+                                style: text.labelLarge?.copyWith(
+                                  color: FleetColors.red,
+                                ),
                               ),
                             ),
-                            Text(
-                              '(${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
-                              '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
-                              '${unit.orientation.code} · ${quantityText(unit.weightKg)} kg',
-                              style: text.bodySmall?.copyWith(
-                                color: FleetColors.muted,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${unit.cargoName} (${unit.cargoCode} · unit ${unit.cargoUnitIndex})',
+                                    style: text.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    '(${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
+                                    '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
+                                    '${unit.orientation.code} · ${quantityText(unit.weightKg)} kg',
+                                    style: text.bodySmall?.copyWith(
+                                      color: FleetColors.muted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                   const Divider(height: FleetSpace.md),
                 ],

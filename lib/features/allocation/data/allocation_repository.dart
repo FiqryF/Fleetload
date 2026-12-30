@@ -83,27 +83,47 @@ abstract interface class AllocationRepository {
   Future<void> cancelAllocation(String allocationId);
 }
 
+bool _isMissingSchemaError(Object error) {
+  if (error is PostgrestException) {
+    return error.code == 'PGRST202' ||
+        error.code == 'PGRST205' ||
+        error.code == '42883' ||
+        error.code == '42P01';
+  }
+  return false;
+}
+
 class SupabaseAllocationRepository implements AllocationRepository {
   SupabaseAllocationRepository(this.client);
   final SupabaseClient client;
 
   @override
   Future<Map<String, int>> activeReservations() async {
-    final rows = await client.rpc<List<dynamic>>('cargo_active_reservations');
-    return {
-      for (final row in rows)
-        row['cargo_id'] as String: (row['reserved_quantity'] as num).toInt(),
-    };
+    try {
+      final rows = await client.rpc<List<dynamic>>('cargo_active_reservations');
+      return {
+        for (final row in rows)
+          row['cargo_id'] as String: (row['reserved_quantity'] as num).toInt(),
+      };
+    } catch (error) {
+      if (_isMissingSchemaError(error)) return const {};
+      rethrow;
+    }
   }
 
   @override
   Future<List<AllocationSummary>> listHistory() async {
-    final rows = await client
-        .from('load_allocations')
-        .select()
-        .order('created_at', ascending: false)
-        .limit(100);
-    return [for (final row in rows) AllocationSummary.fromRow(row)];
+    try {
+      final rows = await client
+          .from('load_allocations')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(100);
+      return [for (final row in rows) AllocationSummary.fromRow(row)];
+    } catch (error) {
+      if (_isMissingSchemaError(error)) return const [];
+      rethrow;
+    }
   }
 
   @override
@@ -127,23 +147,28 @@ class SupabaseAllocationRepository implements AllocationRepository {
 
   @override
   Future<List<LoadAllocationResult>> listDriverConfirmedAllocations() async {
-    final headers = await client
-        .from('load_allocations')
-        .select()
-        .eq('status', 'confirmed')
-        .order('confirmed_at', ascending: false)
-        .limit(20);
-    final results = <LoadAllocationResult>[];
-    for (final header in headers) {
-      final id = header['id'] as String;
-      final items = await client
-          .from('load_allocation_items')
+    try {
+      final headers = await client
+          .from('load_allocations')
           .select()
-          .eq('allocation_id', id)
-          .order('loading_order', ascending: true);
-      results.add(_hydrateResult(header, items, const []));
+          .eq('status', 'confirmed')
+          .order('confirmed_at', ascending: false)
+          .limit(20);
+      final results = <LoadAllocationResult>[];
+      for (final header in headers) {
+        final id = header['id'] as String;
+        final items = await client
+            .from('load_allocation_items')
+            .select()
+            .eq('allocation_id', id)
+            .order('loading_order', ascending: true);
+        results.add(_hydrateResult(header, items, const []));
+      }
+      return results;
+    } catch (error) {
+      if (_isMissingSchemaError(error)) return const [];
+      rethrow;
     }
-    return results;
   }
 
   @override

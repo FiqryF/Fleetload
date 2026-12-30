@@ -45,7 +45,7 @@ const secondaryRoleTabs = <UserRole, List<RoleTab>>{
   ],
   UserRole.driver: [
     RoleTab('armada', 'Armada saya', Icons.local_shipping_outlined),
-    RoleTab('visualisasi', 'Pratinjau muatan', Icons.view_in_ar_outlined),
+    RoleTab('visualisasi', 'Katalog 3D', Icons.view_in_ar_outlined),
   ],
 };
 

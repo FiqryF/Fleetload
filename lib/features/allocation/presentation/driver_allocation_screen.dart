@@ -7,6 +7,7 @@ import '../../../app/theme/fleet_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/profile.dart';
 import '../../inventory/inventory_data.dart';
+import '../../visualization/allocation_viewer_panel.dart';
 import '../data/allocation_repository.dart';
 import '../domain/allocation_models.dart';
 
@@ -53,7 +54,10 @@ class DriverAllocationScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final alloc in allocations) ...[
-                  _DriverAllocationCard(allocation: alloc),
+                  _DriverAllocationCard(
+                    accountId: accountId,
+                    allocation: alloc,
+                  ),
                   const SizedBox(height: FleetSpace.lg),
                 ],
               ],
@@ -75,12 +79,25 @@ class DriverAllocationScreen extends ConsumerWidget {
   }
 }
 
-class _DriverAllocationCard extends StatelessWidget {
-  const _DriverAllocationCard({required this.allocation});
+class _DriverAllocationCard extends StatefulWidget {
+  const _DriverAllocationCard({
+    required this.accountId,
+    required this.allocation,
+  });
+
+  final String accountId;
   final LoadAllocationResult allocation;
 
   @override
+  State<_DriverAllocationCard> createState() => _DriverAllocationCardState();
+}
+
+class _DriverAllocationCardState extends State<_DriverAllocationCard> {
+  String? _selectedPlacementId;
+
+  @override
   Widget build(BuildContext context) {
+    final allocation = widget.allocation;
     final text = Theme.of(context).textTheme;
     final snap = allocation.fleetSnapshot;
     final vehicleName = (snap['vehicle_name'] ?? 'Armada') as String;
@@ -148,6 +165,15 @@ class _DriverAllocationCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: FleetSpace.md),
+        AllocationViewerPanel(
+          accountId: widget.accountId,
+          allocation: allocation,
+          selectedPlacementId: _selectedPlacementId,
+          onPlacementSelected: (id) =>
+              setState(() => _selectedPlacementId = id),
+          readOnly: true,
+        ),
+        const SizedBox(height: FleetSpace.md),
         FleetPanel(
           padding: const EdgeInsets.all(FleetSpace.lg),
           child: Column(
@@ -156,12 +182,32 @@ class _DriverAllocationCard extends StatelessWidget {
               Text('Urutan muat (hanya baca)', style: text.titleMedium),
               const SizedBox(height: FleetSpace.xs),
               Text(
-                'Muat dari angka terkecil (dinding depan) menuju pintu belakang.',
+                'Muat dari angka terkecil (dinding depan) menuju pintu belakang. Ketuk baris untuk menyorot di 3D.',
                 style: text.bodySmall?.copyWith(color: FleetColors.muted),
               ),
               const SizedBox(height: FleetSpace.md),
               for (final unit in allocation.allocatedUnits) ...[
-                _PlacementRow(unit: unit),
+                InkWell(
+                  borderRadius: FleetRadius.control,
+                  onTap: () => setState(
+                    () => _selectedPlacementId =
+                        _selectedPlacementId == unit.placementId
+                        ? null
+                        : unit.placementId,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: _selectedPlacementId == unit.placementId
+                          ? FleetColors.redWash
+                          : null,
+                      borderRadius: FleetRadius.control,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(FleetSpace.xs),
+                      child: _PlacementRow(unit: unit),
+                    ),
+                  ),
+                ),
                 const Divider(height: FleetSpace.lg),
               ],
             ],

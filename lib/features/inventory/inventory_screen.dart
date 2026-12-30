@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
+import '../../core/widgets/asset_catalog.dart';
 import '../../core/widgets/dispatch_art.dart';
 import '../../core/widgets/operations_ui.dart';
 import '../../core/widgets/ui.dart';
@@ -410,9 +411,15 @@ class _InventoryListRow extends StatelessWidget {
         horizontal: FleetSpace.sm,
         vertical: FleetSpace.xs,
       ),
-      leading: Icon(
-        isFleet ? Icons.local_shipping_outlined : Icons.inventory_2_outlined,
-        color: FleetColors.redDark,
+      leading: CatalogThumbnail(
+        assetPath: isFleet
+            ? vehicleCatalogAsset(row.category)
+            : cargoCatalogAsset(row.category),
+        fallbackIcon: isFleet
+            ? Icons.local_shipping_outlined
+            : Icons.inventory_2_outlined,
+        width: 56,
+        height: 44,
       ),
       title: Text(row.name),
       subtitle: Column(
@@ -499,6 +506,20 @@ class _RecordDetail extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            ClipRRect(
+              borderRadius: FleetRadius.panel,
+              child: Image.asset(
+                fleet
+                    ? vehicleCatalogAsset(row.category)
+                    : cargoCatalogAsset(row.category),
+                width: double.infinity,
+                height: 168,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: FleetSpace.md),
             _badge(row),
             const SizedBox(height: FleetSpace.md),
             for (final (label, value) in facts)

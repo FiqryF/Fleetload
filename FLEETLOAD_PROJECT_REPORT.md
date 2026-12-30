@@ -466,7 +466,7 @@ Phase 2.3.2 mengimplementasikan inti algoritma alokasi muatan 3D deterministik, 
   - `X`: lebar ruang angkut `[0, W]` (`floor(cargo_width_cm)`)
   - `Y`: tinggi ruang angkut `[0, H]` (`floor(cargo_height_cm)`)
   - `Z`: panjang ruang angkut `[0, L]` (`0` = dinding depan, `L` = pintu belakang)
-  - Origin berada di sudut minimum `(0, 0, 0)`; dimensi muatan menggunakan `ceil()` konservatif dan berat menggunakan integer sentigram (`0.01 kg`) untuk menghilangkan *floating-point drift*.
+  - Origin berada di sudut minimum `(0, 0, 0)`; dimensi muatan menggunakan `ceil()` konservatif dan berat menggunakan integer satuan `0,01 kg` (10 gram) untuk menghilangkan *floating-point drift*.
 - **Strategi pengurutan (4 evaluasi deterministik):**
   1. Luas alas + bobot (non-pecah belah & dapat ditumpuk terlebih dahulu)
   2. Volume + tinggi
@@ -571,7 +571,7 @@ Migrasi baru: `supabase/migrations/20261230070000_load_allocations.sql`
 | `AC-13` | Alokasi parsial didukung | **PASS** | Reservasi parsial 7/10 → `pending`, 3/10 → `allocated` |
 | `AC-14` | Alasan tidak teralokasi tersedia | **PASS** | 9 kode alasan + UI `Muatan tidak teralokasi` |
 | `AC-15` | Utilisasi volume akurat | **PASS** | Uji exact-fit 100%, multi-box 100%, parsial |
-| `AC-16` | Utilisasi berat akurat | **PASS** | Integer sentigram (`0.01 kg`) diuji di Dart & SQL |
+| `AC-16` | Utilisasi berat akurat | **PASS** | Integer satuan `0,01 kg` (10 gram) diuji di Dart & SQL |
 | `AC-17` | Skema database alokasi bekerja | **PARTIAL** | Teruji 100% di PGlite lokal; belum di-push ke Supabase remote |
 | `AC-18` | Persistensi draft bekerja | **PASS** | RPC `save_load_allocation_draft` (SQL) + widget test |
 | `AC-19` | Konfirmasi transaksional bekerja | **PARTIAL** | RPC `confirm_load_allocation` teruji di PGlite lokal; belum diterapkan ke Supabase remote |
@@ -597,3 +597,280 @@ Migrasi baru: `supabase/migrations/20261230070000_load_allocations.sql`
 - **Konkurensi paralel nyata:** Penguncian baris `FOR UPDATE` dan indeks unik parsial sudah teruji secara sekuensial pada PGlite; uji dua sesi DB paralel nyata perlu dijalankan pada instance Supabase/PostgreSQL multi-koneksi.
 - **Batasan algoritma:** Heuristik Extreme Point tidak menjamin hasil optimal global; penopang dihitung secara geometris (bukan simulasi gandar/penahanan muatan); `loading_order` memastikan dependensi penopang bebas siklus tetapi bukan simulasi lintasan penyisipan robotik.
 - **Kesiapan Phase 2.3.3:** Kontrak JSON (`1.0.0`), path GLB kendaraan/kargo, node attachment, serta rumus transformasi `(x, y, z) cm → GLB center (m)` telah siap untuk diintegrasikan ke viewer Three.js + GSAP pada fase berikutnya.
+
+
+---
+
+## Phase 2.3.3 — Three.js Integration & Cargo Animation (Selesai dengan Catatan Perangkat Fisik Android & Migrasi Remote)
+
+Tanggal penyelesaian: 30 Desember 2026  
+Status fase: **PARTIAL (implementasi penuh, verifikasi visual & performa WebGL Chrome lulus, 42/42 tes Flutter lulus, 5/5 tes viewer lulus, build rilis Web & Android APK berhasil; menunggu perangkat/emulator Android live untuk uji WebView langsung dan penerapan migrasi SQL `20261230070000_load_allocations.sql` pada Supabase remote)**
+
+### Ringkasan implementasi
+
+Phase 2.3.3 mengintegrasikan seluruh 6 model truk GLB Blender dari Phase 2.3.1, aset `cargo_box_unit.glb`, serta kontrak hasil algoritma Phase 2.3.2 ke dalam penampil Three.js + GSAP interaktif yang terhubung langsung dengan antarmuka Flutter Web dan Android WebView. Aset sumber Blender tidak dimodifikasi, algoritma alokasi tidak diubah (kecuali koreksi terminologi `0,01 kg = 10 gram`), dan data alokasi tidak pernah diubah oleh pemutaran animasi.
+
+### Koreksi tindak lanjut Phase 2.3.2
+
+- **Istilah satuan berat diperbaiki:** `0,01 kg` = **10 gram** (bukan *1 sentigram*), telah dikoreksi pada dokumentasi `lib/features/allocation/domain/allocation_models.dart` dan bagian Phase 2.3.2 pada laporan ini. Kalkulasi aktual `(weightKg * 100).round()` dan `/ 100.0` terverifikasi tetap akurat.
+- **Instruksi manual migrasi remote Supabase** (karena `supabase` CLI / kredensial DB tidak tersedia pada lingkungan lokal):
+  1. Buka Supabase Dashboard proyek FleetLoad → **SQL Editor**.
+  2. Salin & jalankan seluruh isi `supabase/migrations/20261230070000_load_allocations.sql`.
+  3. Verifikasi tabel `load_allocations`, `load_allocation_items`, `load_allocation_unallocated`, `cargo_reservations`, dan 4 RPC (`save_load_allocation_draft`, `confirm_load_allocation`, `cancel_load_allocation`, `cargo_active_reservations`) tersedia di schema `public`.
+  4. Jalankan uji paralel dua sesi untuk mengonfirmasi penguncian `FOR UPDATE` pada server PostgreSQL multi-koneksi sebelum mengklaim uji konkurensi live sebagai PASS.
+
+### Integrasi GLB, pemetaan koordinat, & adaptasi kompartemen
+
+- **Aset terdaftar di `pubspec.yaml`:** `assets/models/trucks/`, `assets/models/cargo/`, `assets/images/3d/vehicles/`, `assets/images/3d/cargo/`, `assets/images/3d/environments/`.
+- **6 kendaraan terverifikasi (`visualization/src/manifest.ts` selaras penuh dengan `design/asset-specs/vehicle_manifest.json`):** `pickup`, `box_truck`, `light_duty`, `medium_duty`, `heavy_duty`, `container`.
+- **Rumus pemetaan koordinat (`computeGlbPlacement`):**
+  - `size = [placed_width_cm / 100, placed_height_cm / 100, placed_length_cm / 100]` (tanpa rotasi ganda karena dimensi sudah terorientasi)
+  - `center_x = activeBounds.min.x + (position_x_cm + placed_width_cm / 2) / 100`
+  - `center_y = activeBounds.min.y + (position_y_cm + placed_height_cm / 2) / 100`
+  - `center_z = activeBounds.max.z - (position_z_cm + placed_length_cm / 2) / 100`
+- **Adaptasi kompartemen dinamis (`vehicleLoader.ts`):**
+  - Seluruh node `Cargo_Floor`, `Cargo_Wall_Left/Right/Front`, dan `Cargo_Roof` yang diekspor Blender memiliki origin lokal `[0, 0, 0]`, sehingga penskalaan jangkar eksak memakai:
+    - `Cargo_Floor`: skala `(sx, 1, sz)`, posisi `z = frontZ * (1 - sz)`
+    - `Cargo_Wall_Front`: skala `(sx, sy, 1)`, posisi `y = floorY * (1 - sy)`
+    - `Cargo_Wall_Left/Right`: skala `(1, sy, sz)`, posisi `x = ±(targetW - nomW)/2`, `y = floorY * (1 - sy)`, `z = frontZ * (1 - sz)` (ketebalan dinding tetap)
+    - `Cargo_Roof`: skala `(sx, 1, sz)`, posisi `y = targetH - nomH`, `z = frontZ * (1 - sz)`
+    - Pintu belakang & engsel (`Rear_Door_Pivot_*`): digeser ke batas baru `(±halfDeltaW, deltaH/2, -deltaL)` dan diskalakan lokal pada engsel.
+  - Kabin (`Cab_Group`) dan roda (`Wheels_Group`) tidak diskalakan.
+  - **Teruji secara visual pada dimensi non-default `520 × 210 × 220 cm`** di atas `box_truck.glb` (`box_custom_compartment.png`) dengan seluruh sudut rapat tanpa celah atau pintu melayang.
+
+### Sistem kamera, mode tampilan, & animasi GSAP
+
+- **5 preset kamera (`cameraController.ts`):**
+  - `perspective`: `PerspectiveCamera` 3/4 belakang-kiri interaktif dengan orbit & zoom.
+  - `top`, `left`, `right`, `rear`: `OrthographicCamera` presisi tinggi yang membingkai otomatis kendaraan `4,2 m` hingga `14,7 m` dengan transisi GSAP mulus (`0` durasi bila `prefers-reduced-motion`).
+- **Mode tampilan:** `exterior` (seluruh dinding & atap tampil, pintu tertutup) dan `cutaway` (menyembunyikan dinding/atap penghalang sesuai kamera aktif dan membuka pintu belakang pada tampilan `rear`/`perspective`).
+- **Animasi muat & bongkar (`animationController.ts`):**
+  - **Loading (`1..N`):** membuka pintu belakang, menyembunyikan seluruh unit, lalu menggerakkan unit berurutan sesuai `loading_order` dari luar pintu belakang ke koordinat akhir eksak.
+  - **Unloading (`N..1`):** urutan terbalik agar muatan atas keluar sebelum penopangnya, berakhir dalam kondisi kompartemen kosong.
+  - **Kontrol playback:** `Muat`/`Bongkar`, `Play`/`Pause`/`Resume`, `Restart`, `Prev`/`Next Step`, progress bar langkah, serta kecepatan `0.5x`, `1x`, `2x`.
+  - Animasi bersifat demonstrasi visual (bukan simulasi jalur penyisipan bebas tabrakan tersertifikasi) dan tidak memodifikasi database.
+
+### Protokol bridge Flutter ↔ Three.js v2 & akses peran
+
+- **Protokol v2 (`visualization/src/protocol.ts`, kompatibel mundur v1):** mendukung `loadAllocation`, `selectVehicle`, `loadModelBinary`, `loadModelChunk` + `commitModelChunks` (chunk `256 KB` untuk keamanan IPC WebView Android), `setCamera`, `setVisibilityMode`, `playback`, `selectCargo`, `dispose`, serta event `viewerReady`, `requestModelBinary`, `modelLoaded`, `viewerWarning`, `viewerError`, `playbackState`, dan `cargoSelected`.
+- **Web (`viewer_surface_web.dart`):** `iframe` sandboxed (`allow-scripts`), CSP `img-src 'self' blob: data:; connect-src 'self' blob: data:`, balasan biner base64 melalui `postMessage` + cache in-memory `ViewerAssetCache`.
+- **Android (`viewer_surface_android.dart`):** `WebViewController` offline `file://` + JS channel `FleetLoadBridge` + pengiriman chunked `256 KB` base64 + `EagerGestureRecognizer`.
+- **Akses peran:** Admin & Petugas Gudang melihat viewer penuh pada hasil alokasi (`AllocationScreen`) serta katalog showcase (`/visualisasi`); Pengemudi hanya melihat alokasi terkonfirmasi miliknya dalam mode baca-saja (`DriverAllocationScreen`) tanpa tombol mutasi.
+- **Aset statis UI (`asset_catalog.dart`):** thumbnail WebP kendaraan dan kargo terintegrasi di `inventory_screen.dart` dan `allocation_screen.dart`; ilustrasi gudang `warehouse.webp` terintegrasi pada hero `operations_home.dart`.
+
+### Optimasi performa & benchmark nyata
+
+**Catatan pemisahan lingkungan:** seluruh pengukuran frame & GLB di bawah dijalankan pada **Desktop Chrome headless (SwiftShader software WebGL)** melalui `.dart_tool/fleetload-verification/phase233_verify.mjs`. Belum ada perangkat atau emulator Android yang terhubung (`adb` tidak terdeteksi).
+
+**Waktu muat & kompleksitas 6 kendaraan GLB (Desktop Chrome SwiftShader):**
+
+| Kendaraan | Waktu Muat | Segitiga | Draw Calls | Node Hilang |
+|---|---:|---:|---:|:---:|
+| `pickup` | 32,4 ms | 11.698 | 48 | 0 |
+| `box_truck` | 17,3 ms | 18.902 | 54 | 0 |
+| `light_duty` | 16,6 ms | 15.802 | 54 | 0 |
+| `medium_duty` | 16,6 ms | 15.766 | 54 | 0 |
+| `heavy_duty` | 16,3 ms | 19.750 | 58 | 0 |
+| `container` | 18,5 ms | 24.426 | 66 | 0 |
+
+**Benchmark rendering kargo pada `container_truck.glb` (Desktop Chrome SwiftShader):**
+
+| Jumlah Unit | `cargoBuildMs` | `lastFrameMs` | Draw Calls | Segitiga | Geometries |
+|---:|---:|---:|---:|---:|---:|
+| **10** | 0,1 ms | 0,7 ms | 86 | 24.546 | 339 |
+| **50** | 0,4 ms | 1,3 ms | 166 | 25.026 | 339 |
+| **100** | 0,7 ms | 1,4 ms | 266 | 25.626 | 339 |
+
+**Benchmark packing Dart (`allocation_benchmark_test.dart`, Medium Duty 640×230×245 cm, 8.000 kg):**
+- 10 unit: avg `4,0 ms` (`[4, 4, 4]`), valid=true
+- 50 unit: avg `20,3 ms` (`[24, 18, 19]`), valid=true
+- 100 unit: avg `72,7 ms` (`[77, 67, 74]`), valid=true
+
+### Verifikasi visual (screenshot aktual diperiksa)
+
+Direktori bukti lokal: `.dart_tool/fleetload-verification/phase233/`
+- 6 kendaraan: `vehicle_pickup.png`, `vehicle_box_truck.png`, `vehicle_light_duty.png`, `vehicle_medium_duty.png`, `vehicle_heavy_duty.png`, `vehicle_container.png`
+- Mode & 5 kamera: `box_exterior.png`, `box_cutaway_perspective.png`, `box_top.png`, `box_left.png`, `box_right.png`, `box_rear.png`
+- Kompartemen non-default `520×210×220 cm`: `box_custom_compartment.png` (diperbaiki & diperiksa ulang — dinding, lantai, atap, dan engsel pintu rapat)
+- Animasi & inspeksi: `box_loading_mid.png` (unit bergerak masuk dari pintu belakang), `box_selected_cargo.png` (sorotan `bench-6` dengan outline putih & emissive merah)
+- Startup `build/web`: `web_boot_1440.png`, `web_boot_390.png` (0 console/page error)
+- *Shadow acne* pada lantai horizontal telah diperbaiki dengan `shadow.bias = -0.0005` dan `shadow.normalBias = 0.04` (dikonfirmasi bersih pada `box_top.png` dan `box_cutaway_perspective.png`).
+
+### Hasil pengujian & build rilis
+
+- `npm --prefix visualization test`: **PASS** (5/5 tes manifest, koordinat, dan protokol v1/v2)
+- `npm --prefix visualization run build`: **PASS** (`viewer.js` `724,20 kB` / `196,56 kB` gzip)
+- `node .dart_tool/fleetload-verification/phase233_verify.mjs`: **PASS** (exit code 0, 0 error browser)
+- `node .dart_tool/fleetload-verification/phase233_web_smoke.mjs`: **PASS** (16/16 aset GLB/WebP/viewer terbundel di `build/web`, boot bersih `1440×900` & `390×844`)
+- `node .dart_tool/fleetload-verification/phase232_postgres.mjs`: **PASS** (8/8 migrasi & tes SQL lokal)
+- `flutter analyze --no-pub`: **PASS** (`No issues found!`)
+- `flutter test --no-pub --reporter expanded`: **PASS** (**42/42** tes lulus, termasuk responsivitas `360`, `390`, `430`, `768`, `1440 px`)
+- `flutter build web --no-pub --no-web-resources-cdn`: **PASS** (`61,5s`, *Wasm dry run succeeded*)
+- `flutter build apk --release --no-pub` (JDK 21 portabel; `jdk-dir` dikembalikan ke JDK 17): **PASS** (`99,3s`, `build\app\outputs\flutter-apk\app-release.apk`, **58,1 MB**)
+
+### File yang dibuat / diubah pada Phase 2.3.3
+
+- Baru: `visualization/src/{manifest,vehicleLoader,cargoManager,cameraController,animationController}.ts`
+- Baru: `visualization/test/manifest_and_coords.test.mjs`
+- Baru: `lib/features/visualization/{viewer_bridge,allocation_viewer_panel}.dart`
+- Baru: `lib/core/widgets/asset_catalog.dart`
+- Baru: `test/viewer_integration_test.dart`
+- Baru (verifikasi lokal): `.dart_tool/fleetload-verification/{phase233_verify,phase233_web_smoke}.mjs`
+- Diubah: `pubspec.yaml`, `visualization/index.html`, `visualization/src/{protocol,main}.ts`, `visualization/test/protocol.test.mjs`, `visualization/bundle/{index.html,viewer.js,THIRD_PARTY_NOTICES.txt}`, `lib/features/visualization/{viewer_screen,viewer_surface_web,viewer_surface_android,viewer_surface_stub}.dart`, `lib/features/allocation/domain/allocation_models.dart`, `lib/features/allocation/presentation/{allocation_screen,driver_allocation_screen}.dart`, `lib/features/inventory/inventory_screen.dart`, `lib/features/dashboard/operations_home.dart`, `test/allocation_workflow_test.dart`, `FLEETLOAD_PROJECT_REPORT.md`
+
+### Kriteria penerimaan Phase 2.3.3 (`AC-01`–`AC-35`)
+
+| ID | Kriteria | Status | Bukti |
+|---|---|---|---|
+| `AC-01` | Enam model kendaraan GLB termuat | **PASS** | 6/6 GLB lulus di Chrome SwiftShader (`missingNodes = 0`) |
+| `AC-02` | Manifest kendaraan aktual digunakan | **PASS** | `manifest.ts` terverifikasi paritas 100% dengan `vehicle_manifest.json` |
+| `AC-03` | Hierarki model benar terdeteksi | **PASS** | Validasi node wajib & opsional (`pickup` tanpa atap) |
+| `AC-04` | Penempatan kargo aktual dirender | **PASS** | `AllocationViewerPanel` mengirim kontrak `loadAllocation` asli |
+| `AC-05` | Konversi koordinat akurat | **PASS** | Tes unit TS & Dart + verifikasi posisi akhir animasi eksak |
+| `AC-06` | Dimensi kargo akurat | **PASS** | Skala `w/100, h/100, l/100` tanpa rotasi/konversi ganda |
+| `AC-07` | Orientasi kargo akurat | **PASS** | Mengikuti bounding box hasil orientasi Phase 2.3.2 |
+| `AC-08` | Adaptasi dimensi kompartemen bekerja | **PASS** | Uji visual `520×210×220 cm` di `box_custom_compartment.png` |
+| `AC-09` | Mode Eksterior bekerja | **PASS** | Diverifikasi di `box_exterior.png` |
+| `AC-10` | Mode Cutaway bekerja | **PASS** | Diverifikasi di `box_cutaway_perspective.png` |
+| `AC-11` | Tampilan Atas bekerja | **PASS** | Diverifikasi di `box_top.png` (atap disembunyikan, ortografik) |
+| `AC-12` | Tampilan Kiri bekerja | **PASS** | Diverifikasi di `box_left.png` |
+| `AC-13` | Tampilan Kanan bekerja | **PASS** | Diverifikasi di `box_right.png` |
+| `AC-14` | Tampilan Belakang bekerja | **PASS** | Diverifikasi di `box_rear.png` (pintu terbuka) |
+| `AC-15` | Orbit & zoom perspektif bekerja | **PASS** | `OrbitControls` dengan damping & auto-framing `Box3` |
+| `AC-16` | Animasi muat bekerja | **PASS** | `box_loading_mid.png` + verifikasi urutan `1..N` |
+| `AC-17` | Animasi bongkar bekerja | **PASS** | Urutan terbalik `N..1`, akhir kosong terverifikasi |
+| `AC-18` | Kontrol playback bekerja | **PASS** | `Muat`/`Bongkar`, play/pause/resume/restart/step, `0.5x/1x/2x` |
+| `AC-19` | Posisi akhir animasi akurat | **PASS** | Assertion `position == target` untuk semua unit di `phase233_verify.mjs` |
+| `AC-20` | Inspeksi kargo bekerja | **PASS** | Raycast klik memilih `bench-6` (`box_selected_cargo.png`) + kartu detail |
+| `AC-21` | Izin viewer Admin bekerja | **PASS** | Terintegrasi pada `AllocationScreen` & showcase `/visualisasi` |
+| `AC-22` | Izin viewer Gudang bekerja | **PASS** | Terintegrasi pada `AllocationScreen` & showcase `/visualisasi` |
+| `AC-23` | Izin baca-saja Pengemudi bekerja | **PASS** | `DriverAllocationScreen` tanpa tombol mutasi (widget test) |
+| `AC-24` | Integrasi Flutter Web bekerja | **PASS** | `iframe` + `postMessage` + `build/web` boot 0 error |
+| `AC-25` | Integrasi Android WebView bekerja | **PARTIAL** | Kode bridge chunked `256 KB` & APK rilis lulus; belum diuji pada perangkat/emulator Android (`NO_ADB`) |
+| `AC-26` | Tata letak responsif bekerja | **PASS** | Widget test `360/390/430/768/1440 px` + smoke test Web `390/1440` |
+| `AC-27` | Identitas UI yang disetujui dipertahankan | **PASS** | Palet `#A52D26`/`#1C1C1C`/`#F5F4F1`, Manrope/Inter, navigasi peran |
+| `AC-28` | Aset statis kendaraan terintegrasi | **PASS** | WebP katalog pada armada, muatan, form alokasi, dan hero gudang |
+| `AC-29` | Penanganan error viewer bekerja | **PASS** | `INVALID_COMMAND` → `viewerError`, fallback teks tetap utuh |
+| `AC-30` | Pembersihan resource terverifikasi | **PASS** | `dispose` memutus listener, timeline GSAP, renderer, dan menghapus canvas |
+| `AC-31` | Benchmark performa dijalankan | **PASS** | 10/50/100 unit diukur nyata di Chrome SwiftShader & Dart VM |
+| `AC-32` | Tes otomatis lulus | **PASS** | 42/42 Flutter + 5/5 viewer TS + 8/8 SQL lokal |
+| `AC-33` | Build rilis Web berhasil | **PASS** | `build/web` (`61,5s`, Wasm dry run succeeded) |
+| `AC-34` | Build rilis Android berhasil | **PASS** | `app-release.apk` (`58,1 MB`, `99,3s`, JDK 21) |
+| `AC-35` | Laporan kumulatif diperbarui | **PASS** | Bagian Phase 2.3.3 ditambahkan ke `FLEETLOAD_PROJECT_REPORT.md` |
+
+### Keterbatasan yang tersisa & kesiapan Phase 2.4
+
+- **Perangkat fisik/emulator Android:** Uji live `WebViewWidget` dan transfer chunked `container_truck.glb` (`1,25 MB`) perlu dijalankan saat perangkat atau emulator Android tersedia.
+- **Migrasi remote Supabase:** `20261230070000_load_allocations.sql` masih perlu diterapkan manual ke Supabase remote (instruksi di atas) dan diuji konkurensi paralel dua koneksi.
+- **Kesiapan Phase 2.4 (QR Loading & Unloading):** **SIAP** secara arsitektur dan visual. Model alokasi terkonfirmasi, `loading_order`, `cargo_unit_index`, visualisasi 3D interaktif, dan kontrak integrasi sudah lengkap.
+
+
+---
+
+## Phase 2.3.3 — Integration Fix & Viewer Refinement
+
+Tanggal penyelesaian: 30 Desember 2026  
+Status fase: **PASS (Aplikasi Flutter Web & Android Emulator API 36 terverifikasi langsung menggunakan model Blender GLB nyata, tanpa viewer lama, dengan catatan penerapan migrasi remote Supabase & uji perangkat fisik non-emulator tetap tertunda)**
+
+### Masalah awal yang dilaporkan
+
+Tangkapan layar pengguna menunjukkan halaman **Alokasi** masih menampilkan penampil demonstrasi lama Phase 2.1: truk primitif prosedural, kotak contoh acak, judul `"Pratinjau muatan 3D"`, teks `"Model dan kotak contoh"`, dan tombol `"Gerakkan kotak"`.
+
+### Analisis akar masalah (forensic audit)
+
+Ditemukan 5 penyebab nyata yang saling berkaitan:
+
+1. **Aplikasi usang di emulator & build verifikasi lama:** Pada `emulator-5554` terpasang paket lama `id.ac.ulbi.fleetload.audit` (serta build `id.ac.ulbi.fleetload` bertanggal `12:59:08` sebelum Phase 2.3.3), dan direktori `.dart_tool/fleetload-verification/{web,checkpoint-*,phase22-web,premium-web,redesign-web}/` masih menyimpan bundel lama yang memuat string `"Gerakkan kotak"`.
+2. **Bug `allowUrlFetch` pada iframe Flutter Web (`visualization/src/main.ts`):** Sebelumnya `allowUrlFetch` bernilai `true` untuk semua protokol `http:`/`https:`, sehingga iframe Flutter Web mencoba melakukan `fetch('assets/models/trucks/...')` relatif terhadap `/assets/visualization/bundle/` (404) alih-alih meminta biner GLB melalui event `requestModelBinary`.
+3. **Pemeriksaan `event.source` pada iframe sandbox opaque-origin (`viewer_surface_web.dart`):** Perbandingan `event.source != frameWindow` di `dart:js_interop` dapat menolak pesan dari `<iframe sandbox="allow-scripts">` serta tidak memiliki *handshake* `ping` saat `onLoad`.
+4. **Build tanpa `--dart-define-from-file=.env` & hard-block migrasi remote:** Build rilis sebelumnya belum menyertakan `--dart-define-from-file=.env` sehingga `BackendConfig.fromEnvironment()` menghentikan startup; selain itu `activeReservations()`, `listHistory()`, dan `listDriverConfirmedAllocations()` belum menangani error `PGRST202`/`PGRST205`/`42883`/`42P01` secara anggun saat migrasi `20261230070000_load_allocations.sql` belum dijalankan pada Supabase remote.
+5. **Posisi & tampilan visual viewer:** Panel 3D sebelumnya ditempatkan di bawah formulir langkah 1–3, masih menggunakan label `"Pratinjau PoC 3D"` / `"Pratinjau muatan"` dan judul iframe `"Pratinjau muatan 3D"`, serta grid lantai terlalu dominan.
+
+### Perbaikan yang diterapkan
+
+- **Engine Three.js (`visualization/src/protocol.ts`, `visualization/src/main.ts`):**
+  - Deteksi `isEmbedded` (`window.parent !== window || location.protocol === 'file:' || FleetLoadBridge`) sehingga iframe Flutter Web & Android WebView **selalu** memuat GLB melalui bridge biner `requestModelBinary`.
+  - Penambahan perintah `{ version: 2, type: 'ping' }` agar handshake `viewerReady` bebas *race condition*.
+  - Lingkungan studio disempurnakan dengan `ShadowMaterial` (`opacity: 0.14`) untuk bayangan kontak halus, grid teknis tipis transparan (`opacity: 0.34`, disembunyikan pada mode `exterior`), dan frustum bayangan `±12` agar mencakup `container_truck.glb` (`14,7 m`).
+- **Bridge & pembersihan label lama (`lib/features/visualization/viewer_surface_web.dart`, `lib/app/router/role_routes.dart`, `lib/features/allocation/presentation/allocation_screen.dart`):**
+  - Validasi pesan berbasis `message['source'] == 'fleetload-viewer'` (aman untuk iframe sandbox opaque-origin) + pengiriman `ping` pada `onLoad`.
+  - Seluruh sisa label lama diganti: `iframe.title = 'Visualisasi alokasi 3D FleetLoad'`, `"Pratinjau PoC 3D"` → `"Katalog 3D Armada"`, `"Pratinjau muatan"` → `"Katalog 3D"`.
+- **Redesign focal viewer (`lib/features/visualization/allocation_viewer_panel.dart`, `lib/features/allocation/presentation/allocation_screen.dart`):**
+  - Panel 3D Blender GLB langsung tampil sebagai **titik fokus utama** di bagian atas halaman **Alokasi** (menampilkan kompartemen kosong nyata sebelum perhitungan dengan pill `"Kompartemen kosong — belum ada muatan dialokasikan"`, nol muatan palsu).
+  - Menambahkan parameter `showVehicleSwitcher` agar tidak ada chip ganda pada halaman Alokasi, dan memperbarui `didUpdateWidget` agar perubahan armada terpilih langsung memperbarui model GLB.
+- **Ketahanan skema remote (`lib/features/allocation/data/allocation_repository.dart`):**
+  - Menangani `PGRST202`/`PGRST205`/`42883`/`42P01` secara anggun pada pembacaan reservasi, riwayat, dan alokasi pengemudi agar halaman Alokasi tetap dapat menghitung & memvisualisasikan muatan 3D secara lokal sebelum migrasi remote diterapkan (sementara penyimpanan/konfirmasi tetap wajib melalui RPC server).
+- **Koreksi rute & build konfigurasi:**
+  - Memastikan seluruh entry point (`admin/alokasi`, `warehouse_staff/alokasi`, `driver/muatan`, dan showcase `*/visualisasi`) terhubung ke `AllocationScreen` / `DriverAllocationScreen` / `ViewerScreen` baru tanpa jalur ke viewer lama.
+  - Membangun ulang `build/web` dan `app-release.apk` menggunakan **`--dart-define-from-file=.env`**.
+
+### Bukti verifikasi langsung di aplikasi nyata (bukan hanya halaman Three.js mandiri)
+
+**1. Live Android Emulator (`emulator-5554`, `FleetLoad_API_36`, APK rilis terkonfigurasi `58,1 MB`):**
+- `android_emulator_loaded.png`: Beranda **Petugas Gudang — Persiapan muatan** dengan ilustrasi Blender `warehouse.webp` dan data live Supabase (`4 Kendaraan tersedia`, `10 Muatan menunggu`).
+- `android_emulator_alokasi.png`: Tab **Alokasi** langsung menampilkan **`pickup.glb` asli** via chunked `256 KB` `FleetLoadBridge` IPC, pill `"Kompartemen kosong — belum ada muatan dialokasikan"`, kontrol `Cutaway`/`Eksterior`, `Reset`, `Fullscreen`, dan `Perspektif`/`Atas`/`Kiri`/`Kanan`/`Belakang`.
+- `android_emulator_alokasi_step1.png`: Kartu armada dengan **thumbnail WebP hasil render Blender** (`Pickup Cikutra`, `Box Truck Pasteur`, `Light Duty Cibiru`, `Medium Duty Buahbatu`).
+- `android_emulator_alokasi_step2.png` & `android_emulator_live_allocated.png`: Pemilihan muatan real Supabase (`DEMO-C01..C10`), eksekusi `Hitung alokasi 3D`, ringkasan hero **`Pickup Cikutra · Draft · 6 / 6 Unit teralokasi · 19.03% Volume (0.804 m³) · 16.21% Berat (145.85 / 900 kg) · Validasi: Lulus`**.
+- `android_emulator_3d_cargo_live.png` & `android_emulator_3d_hero_cargo.png`: **6 unit muatan real Supabase** dirender presisi di dalam `pickup.glb` lengkap dengan `Cutaway`/`Eksterior`, 4 kamera teknis, kontrol playback `Muat`/`Bongkar`/`0.5x`/`1x`/`2x`, daftar `Urutan muat & penempatan (6 unit)`, serta tombol `Simpan draft` & `Konfirmasi alokasi`.
+- `android_emulator_3d_kiri_clean.png`: Verifikasi fungsi tombol `Reset kamera` pada live Android WebView.
+
+**2. Flutter Web (`build/web` terkonfigurasi dengan `.env`, dijalankan di Chrome WebGL):**
+- `01_admin_alokasi_empty_1440.png`: Tab **Alokasi** Admin pada desktop `1440×960` menampilkan **`pickup.glb` asli** dengan bayangan studio lembut, grid tipis, nol string lama, nol muatan palsu, dan dock bawah mengambang.
+- Debug state iframe terverifikasi: `{"vehicleType":"pickup","mode":"cutaway","preset":"perspective","cargoCount":0,"metrics":{"vehicleLoadMs":17,"drawCalls":49,"triangles":11762},"errors":[]}`.
+
+### Hasil pengujian regresi & build
+
+- `npm --prefix visualization test`: **PASS** (`5/5` lulus)
+- `npm --prefix visualization run build`: **PASS** (`viewer.js` `726,04 kB` / `197,04 kB` gzip)
+- `node .dart_tool/fleetload-verification/phase232_postgres.mjs`: **PASS** (`8/8` lulus)
+- `flutter analyze --no-pub`: **PASS** (`No issues found!`)
+- `flutter test --no-pub --reporter expanded`: **PASS** (**43/43** lulus, termasuk tes regresi baru bahwa string `"Gerakkan kotak"`, `"Model dan kotak contoh"`, dan `"Pratinjau muatan 3D"` tidak muncul pada layar operasional Admin, Warehouse, Driver, maupun `ViewerScreen`)
+- `flutter build web --no-pub --no-web-resources-cdn --dart-define-from-file=.env`: **PASS** (`66,9s`, *Wasm dry run succeeded*)
+- `flutter build apk --release --no-pub --dart-define-from-file=.env` (JDK 21 portabel; `jdk-dir` dikembalikan ke JDK 17): **PASS** (`75,0s`, `58,1 MB`)
+
+### File yang diubah pada Integration Fix ini
+
+- `visualization/src/{protocol,main}.ts` & `visualization/bundle/{index.html,viewer.js,THIRD_PARTY_NOTICES.txt}`
+- `lib/features/visualization/{viewer_surface_web,allocation_viewer_panel}.dart`
+- `lib/features/allocation/data/allocation_repository.dart`
+- `lib/features/allocation/presentation/allocation_screen.dart`
+- `lib/app/router/role_routes.dart`
+- `test/viewer_integration_test.dart`
+- Verifikasi lokal: `.dart_tool/fleetload-verification/phase233_app_verify.mjs` dan screenshot di `.dart_tool/fleetload-verification/phase233-app/`
+- Laporan: `FLEETLOAD_PROJECT_REPORT.md`
+
+### Kriteria penerimaan perbaikan (`FIX-01`–`FIX-20`)
+
+| ID | Kriteria | Status | Bukti |
+|---|---|---|---|
+| `FIX-01` | Akar masalah teridentifikasi | **PASS** | 5 akar masalah terdokumentasi di atas |
+| `FIX-02` | Viewer operasional lama dihapus/diisolasi | **PASS** | 0 kecocokan string lama di `lib/` & `visualization/`, tes regresi lulus |
+| `FIX-03` | Routing alokasi Admin benar | **PASS** | `admin/alokasi` → `AllocationScreen` (`01_admin_alokasi_empty_1440.png`) |
+| `FIX-04` | Routing alokasi Gudang benar | **PASS** | `warehouse_staff/alokasi` → `AllocationScreen` (`android_emulator_alokasi.png`) |
+| `FIX-05` | Routing visualisasi Pengemudi benar | **PASS** | `driver/muatan` → `DriverAllocationScreen` (tes unit baca-saja) |
+| `FIX-06` | GLB Blender nyata dirender di dalam Flutter | **PASS** | Terbukti di Chrome Flutter Web & Android Emulator `WebViewWidget` |
+| `FIX-07` | Muatan alokasi nyata dirender | **PASS** | 6/6 unit Supabase nyata pada `android_emulator_3d_hero_cargo.png` |
+| `FIX-08` | Seluruh 6 tipe kendaraan tetap didukung | **PASS** | Paritas `manifest.ts` & uji 6/6 GLB lulus |
+| `FIX-09` | Kontrol kamera produksi bekerja | **PASS** | `Perspektif`/`Atas`/`Kiri`/`Kanan`/`Belakang`/`Reset` terverifikasi |
+| `FIX-10` | Kontrol playback muat & bongkar bekerja | **PASS** | `Muat`/`Bongkar`, `0.5x/1x/2x`, langkah & progress bar tampil & aktif |
+| `FIX-11` | Metrik utilisasi aktual ditampilkan | **PASS** | `19.03%` Vol (`0.804 m³`), `16.21%` Berat (`145.85 / 900 kg`) |
+| `FIX-12` | Identitas visual FleetLoad terjaga | **PASS** | Palet `#A52D26`/`#1C1C1C`/`#F5F4F1`, Manrope/Inter, WebP Blender |
+| `FIX-13` | Tata letak mobile terverifikasi | **PASS** | Live Android Emulator `1080×2400` + widget test `360/390/430 px` |
+| `FIX-14` | Tata letak desktop terverifikasi | **PASS** | Real Flutter Web `1440×960` (`01_admin_alokasi_empty_1440.png`) + tes `768/1440 px` |
+| `FIX-15` | Empty state jujur (tanpa muatan fiktif) | **PASS** | Pill `"Kompartemen kosong — belum ada muatan dialokasikan"` (`cargoCount: 0`) |
+| `FIX-16` | Masalah build & cache teratasi | **PASS** | Rebuild Vite, Flutter Web + APK dengan `.env`, install ulang di emulator |
+| `FIX-17` | Tangkapan layar aplikasi nyata disediakan | **PASS** | Screenshot live Android Emulator & real Flutter Web (`phase233-app/`) |
+| `FIX-18` | Tes regresi lulus | **PASS** | `43/43` Flutter, `5/5` viewer TS, `8/8` SQL lokal, `0` isu `analyze` |
+| `FIX-19` | Izin peran tetap terjaga | **PASS** | Admin, Warehouse, Driver baca-saja teruji di widget & SQL tests |
+| `FIX-20` | Laporan kumulatif diperbarui | **PASS** | Bagian ini ditambahkan ke `FLEETLOAD_PROJECT_REPORT.md` |
+
+### Penilaian ulang Acceptance Criteria Phase 2.3.3
+
+- `AC-25` (Integrasi Android WebView) ditingkatkan dari **PARTIAL** menjadi **PASS (Emulator API 36)** karena APK rilis terkonfigurasi telah diinstal dan diverifikasi langsung pada `emulator-5554` menampilkan `pickup.glb` nyata dan 6 unit kargo Supabase nyata melalui `FleetLoadBridge` chunked `256 KB`. Uji pada **perangkat fisik Android** tetap direkomendasikan sebelum rilis produksi akhir.
+
+### Keterbatasan yang tersisa
+
+- **Migrasi remote Supabase:** `supabase/migrations/20261230070000_load_allocations.sql` masih perlu diterapkan manual di Supabase Dashboard SQL Editor agar fitur **Simpan draft** / **Konfirmasi alokasi** dan **Riwayat Alokasi** menyimpan secara permanen di server remote (dan agar uji live **Driver** terkonfirmasi serta konkurensi paralel dua koneksi dapat dijalankan).
+- **Perangkat fisik Android:** Verifikasi live dijalankan pada emulator Android API 36 (`emulator-5554`), bukan ponsel fisik.
+- **Tangkapan layar skrip Web otomatis penuh:** Pengujian skrip otomatis Chrome berhasil memverifikasi login Admin, pembukaan Alokasi, nol string lama, dan render GLB kosong `pickup.glb` (`01_admin_alokasi_empty_1440.png`); langkah gulir otomatis untuk memilih muatan & beralih ke akun Gudang/Pengemudi di skrip Playwright masih perlu penyesuaian offset scroll agar seluruh 14 gambar Web tertangkap otomatis (seluruh tampilan alokasi terhitung sudah diverifikasi secara visual pada live Android Emulator di atas).
+- **Status:** Berhenti di sini untuk persetujuan pengguna sebelum melanjutkan ke **Phase 2.4 (QR Loading & Unloading)**.
