@@ -14,6 +14,7 @@ const int kMaxAllocationUnits = 500;
 enum AllocationStatus {
   draft('draft', 'Draft'),
   confirmed('confirmed', 'Terkonfirmasi'),
+  fulfilled('fulfilled', 'Terkirim'),
   cancelled('cancelled', 'Dibatalkan');
 
   const AllocationStatus(this.value, this.label);
@@ -62,7 +63,10 @@ enum UnallocatedReasonCode {
   invalidWeight('INVALID_WEIGHT', 'Berat muatan tidak valid'),
   cargoTooLarge('CARGO_TOO_LARGE', 'Ukuran muatan melebihi ruang angkut'),
   payloadLimit('PAYLOAD_LIMIT', 'Melebihi batas daya angkut kendaraan'),
-  insufficientSpace('INSUFFICIENT_SPACE', 'Sisa volume ruang angkut tidak cukup'),
+  insufficientSpace(
+    'INSUFFICIENT_SPACE',
+    'Sisa volume ruang angkut tidak cukup',
+  ),
   noValidOrientation(
     'NO_VALID_ORIENTATION',
     'Tidak ada orientasi yang diizinkan agar muatan muat',
@@ -443,7 +447,8 @@ class PlacedCargoUnit {
       cargoCode: (json['cargo_code'] ?? snapshot['cargo_code'] ?? '') as String,
       cargoUnitIndex: (json['cargo_unit_index'] as num).toInt(),
       cargoName: (json['cargo_name'] ?? snapshot['cargo_name'] ?? '') as String,
-      category: (json['category'] ?? snapshot['category'] ?? 'general') as String,
+      category:
+          (json['category'] ?? snapshot['category'] ?? 'general') as String,
       positionXCm: (json['position_x_cm'] as num).toInt(),
       positionYCm: (json['position_y_cm'] as num).toInt(),
       positionZCm: (json['position_z_cm'] as num).toInt(),

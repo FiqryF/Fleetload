@@ -57,10 +57,7 @@ class WarehouseHome extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(flex: 4, child: copy),
-                    Expanded(
-                      flex: 5,
-                      child: SizedBox(height: 218, child: art),
-                    ),
+                    Expanded(flex: 5, child: SizedBox(height: 218, child: art)),
                   ],
                 ),
               );
@@ -103,6 +100,15 @@ class WarehouseHome extends StatelessWidget {
           label: 'Verifikasi loading',
           detail: 'Pemeriksaan QR',
           segment: 'loading',
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () =>
+                context.push(rolePath(UserRole.warehouse, 'pengiriman')),
+            icon: const Icon(Icons.route_outlined),
+            label: const Text('Lihat pengiriman'),
+          ),
         ),
       ],
     );

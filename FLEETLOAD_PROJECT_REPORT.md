@@ -1009,3 +1009,104 @@ Bagian ini mencatat implementasi yang aktif. Bagian handover awal mencatat ranca
 | AC-45 — laporan kumulatif | PASS | Bukti dan status ditambahkan pada laporan ini. |
 
 **Status akhir Phase 2.4: PARTIAL.** Alur SQL, otorisasi, build dan dekoder kamera virtual Web/Android sudah terverifikasi. Pengujian kamera fisik, pencetakan perangkat, serta uji UI dengan akun live tetap terbuka. Phase 2.5 menunggu keputusan pengguna. Technical debt Phase 2.7 mencakup tes perangkat fisik, verifikasi aplikasi terhadap sesi Supabase live, riwayat migrasi CLI untuk perubahan melalui SQL Editor dan pembatasan sumber pesan iframe yang tercatat sebelumnya.
+
+---
+
+## Phase 2.5 — Shipment Management & Live Tracking
+
+**Status PARTIAL.** Modul pengiriman, pelacakan foreground, dan integrasi transaksi QR telah diimplementasikan. Build rilis Web dan Android berhasil, dan APK akhir berjalan pada Pixel 7 API 36. Migrasi Phase 2.5 aktif di Supabase FleetLoad. Alur tiga akun melalui UI, pengiriman event Realtime ke perangkat, dan GPS fisik belum diverifikasi.
+
+### Pengiriman dan operasi fisik
+
+- `supabase/migrations/20261231081514_shipments_tracking.sql` menambahkan pengiriman, linimasa, histori sampel GPS, dan satu posisi terbaru per pengiriman. Snapshot nama kendaraan, pelat dan pengemudi mempertahankan penugasan historis. Indeks unik parsial melindungi alokasi, kendaraan, dan pengemudi dari pengiriman aktif ganda.
+- Admin memilih alokasi terkonfirmasi dan memvalidasi pengemudi aktif yang sudah ditugaskan di master Armada. Pengiriman mengunci kendaraan hingga pembatalan yang sah atau penyelesaian. Pembatalan diperbolehkan selama muat belum dimulai, dan reservasi alokasi tetap tercatat.
+- Status bergerak dari terjadwal, siap berangkat, dalam perjalanan, tiba, bongkar, hingga selesai. Verifikasi QR lengkap mengubah status siap berangkat. Pengemudi yang ditugaskan melaporkan tiba. Transisi ini membuka tahap siap bongkar di alokasi. Untuk pengiriman yang terkait, izin bongkar sementara Phase 2.4 tidak dapat mendahului laporan tiba.
+- Petugas Gudang menggunakan pemindai dan kode unit Phase 2.4. Penyelesaian bongkar memverifikasi semua unit, memfinalisasi pengiriman dan alokasi, melepas reservasi aktif, serta mengembalikan armada ke status tersedia secara atomik. UUID unit terkirim tetap terikat pada operasi historis dan dikeluarkan dari kapasitas yang ditawarkan kepada perencana.
+- Admin mengelola pengiriman dan dapat melihat posisi. Gudang memiliki akses operasional ke status dan QR. Pengemudi membaca penugasan dan riwayatnya sendiri, mengirim GPS ketika dalam perjalanan dan melaporkan tiba. RLS, grant baca terbatas, fungsi dengan `search_path` tetap, dan pemeriksaan peran di RPC berlaku pada server. Linimasa ditulis oleh transaksi server.
+
+### Antarmuka, peta dan GPS
+
+- Distribusi Admin menampilkan ringkasan dari agregat basis data, daftar berpaginasi, pencarian dan filter, formulir, detail, serta peta armada. Tugas dan Peta membuka penugasan Pengemudi. Gudang membuka Pengiriman dari Beranda, dan detail pengiriman membuka alokasi yang cocok di rute Loading. Riwayat Pengemudi dan Gudang menyediakan pintasan ke riwayat QR. Detail menampilkan progres fisik, ringkasan kargo, linimasa, dan pintasan ke viewer GLB yang ada.
+- Flutter Map 8.4.0, latlong2 dan Geolocator mendukung Web dan Android. `FLEETLOAD_TILE_URL` dan `FLEETLOAD_ROUTE_URL` dapat ditetapkan melalui Dart define. Tile OSM publik dipakai untuk penggunaan akademik ringan dengan atribusi, User-Agent Android, Referer browser, cache bawaan, dan tanpa prefetch area tambahan. [Kebijakan tile OSMF](https://operations.osmfoundation.org/policies/tiles/).
+- OSRM FOSSGIS menghitung jalur jalan dari titik asal dan tujuan setelah pengguna meminta pratinjau. Cache memori memegang hingga 32 rute selama 10 menit dan membatasi permintaan berurutan minimal 1,1 detik. Tampilan mempertahankan marker saat rute gagal dan menyediakan percobaan ulang. Profil mobil dipakai untuk estimasi. Permintaan mengirim titik pilihan ke penyedia, sedangkan sampel GPS tetap di Supabase. [Kebijakan OSRM FOSSGIS](https://routing.openstreetmap.de/about.html).
+- Pengemudi memulai berbagi secara eksplisit dan dapat menghentikannya. GPS berhenti ketika detail ditutup, aplikasi tidak aktif, penugasan berakhir, atau sesi pengguna tidak lagi sesuai. Klien menerima penyelesaian penulisan dari server, melewatkan data tidak akurat dan duplikat, memberi jeda minimal 12 detik, serta mengirim perubahan bermakna. Server menolak sampel kadaluarsa, tidak valid, atau lintas pengemudi. Posisi terakhir ditandai tidak terkini setelah 75 detik. Android meminta izin lokasi foreground saja.
+- Realtime mendengarkan perubahan pengiriman dan posisi terakhir menggunakan satu kanal yang dibagikan per akun. Jika tidak tersambung, pembaruan terkendali berjalan setiap 30 detik. UI membaca posisi terbaru untuk pengiriman aktif pada halaman yang ditampilkan. Histori penuh tidak dibaca berulang kali oleh UI. Map dan Three.js diinisialisasi saat digunakan.
+- RPC `shipment_location_history` membatasi histori hingga 100 sampel per permintaan, menggunakan kursor waktu dan pemeriksaan penugasan atau peran. Sampel historis tidak memiliki grant baca langsung.
+- Berkas utama berada di `lib/features/shipments/`, rute dan dashboard, layar QR, model alokasi, Android Manifest, serta `pubspec.yaml` dan lockfile. Fixture SQL berada dalam transaksi uji rollback dan tidak dimasukkan ke basis data aktual.
+
+### Verifikasi dan migrasi aktual
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| PostgreSQL lokal PGlite | PASS. Tujuh migrasi dan enam suite SQL dijalankan, termasuk transaksi mulai, muat, tiba, bongkar, selesai, RBAC, reservasi, dan penolakan penggunaan ulang unit. Tes ini memakai satu koneksi. |
+| OSRM | PASS untuk respons HTTP rute contoh Bandung. Penyedia mengembalikan 26 titik, 4.427,8 m dan 348,8 detik. |
+| Flutter Analyze | PASS. Tidak ada temuan setelah perapian lint. |
+| Flutter test | PASS. 66 tes lulus, termasuk enam tes rute, GPS, izin dan pelepasan kanal Realtime serta lima tes render pengiriman pada data simulasi. |
+| Viewer Three.js | PASS. Enam tes protokol dan build Vite berhasil. |
+| Web release | PASS untuk build dan render dengan fixture terisolasi pada 360, 390, 430, 768 dan 1440 px. Chrome menampilkan Distribusi, formulir, pemilih asal, Tugas, Peta pengemudi dan Pengiriman Gudang. Tile OSM dan rute OSRM aktual dirender dengan lokasi kendaraan simulasi. |
+| Render fixture | PASS untuk widget Distribusi, Tugas, dan akses Gudang pada 360, 390, 430, 768, dan 1440 px. [Bukti simulasi](build/phase25/) mencakup formulir dan detail. Render tile, pemilih titik dan alur browser aktual masih terbuka. |
+| Android release | PASS untuk build, pemasangan, peluncuran Activity dan pembukaan Pengiriman dari sesi Gudang Supabase yang tersimpan. Halaman menampilkan status kosong sesuai hasil kueri aktual. APK akhir 84,8 MB dengan JBR Android Studio 25. Cold launch Activity 5,501 detik pada emulator. [Pengiriman Gudang Android](build/phase25/android-pengiriman-gudang.png). GPS perangkat dan alur tiga akun masih terbuka. |
+| Supabase aktual | PASS untuk migrasi dan uji SQL. Konektor mencatat `shipments_tracking` pada versi remote `20261231081514`. Hasil `PH25_REMOTE_ROLLBACK_TEST_OK` mencakup alur lengkap antarperan, validasi GPS, RLS dan pelepasan armada. Pemeriksaan setelah rollback menemukan nol pengiriman, nol sampel GPS dan nol akun fixture. |
+| Supabase Realtime aktual | PARTIAL. Katalog remote mengonfirmasi publikasi kedua tabel dan akses baca dengan RLS. Penerimaan event lewat WebSocket pada sesi aplikasi belum diuji. |
+| Kamera fisik dan GPS fisik | BLOCKED untuk bukti perangkat. Verifikasi fixture atau emulator dicatat terpisah. |
+
+Untuk menerapkan migrasi di lingkungan Supabase lain, buka **SQL Editor → New query** pada proyek yang sesuai dengan `SUPABASE_URL`. Periksa prasyarat dengan `select to_regclass('public.load_allocations'), to_regclass('public.cargo_units'), to_regprocedure('public.transition_physical_operation(uuid,text)'), to_regclass('public.shipments');`. Jika tiga hasil pertama ada dan `shipments` belum ada, jalankan isi [migrasi Phase 2.5](supabase/migrations/20261231081514_shipments_tracking.sql) sekali. Jika prasyarat hilang, audit dan jalankan migrasi historis yang benar-benar belum ada dalam urutan berkas. Setelah commit, cek RLS dan publication `supabase_realtime` untuk `shipments` serta `shipment_latest_locations`, lalu uji admin, gudang, dan pengemudi lewat sesi terpisah. Gunakan fixture khusus pada lingkungan uji.
+
+### Acceptance criteria Phase 2.5
+
+| ID | Status | Bukti dan batas |
+| --- | --- | --- |
+| AC-01 | PASS | Skema pengiriman dan indeks unik aktif lulus migrasi lokal. |
+| AC-02 | PASS | Skema histori lokasi dan posisi terbaru lulus migrasi lokal. |
+| AC-03 | PASS | Linimasa transaksi diuji di SQL lokal. |
+| AC-04 | PARTIAL | Formulir tersedia dan RPC admin diuji lokal. Alur aplikasi live belum dituntaskan. |
+| AC-05 | PASS | RPC menerima alokasi terkonfirmasi dan menolak ID yang tidak sah dalam suite lokal. |
+| AC-06 | PASS | Penugasan pengemudi divalidasi dari master armada dalam suite lokal. |
+| AC-07 | PASS | Konflik duplikat dan pengemudi lintas kendaraan ditolak di SQL lokal. Uji balapan dua koneksi masih terbuka. |
+| AC-08 | PARTIAL | Asal dan tujuan ada di UI dan batas koordinat diuji di SQL. Uji visual belum selesai. |
+| AC-09 | PARTIAL | Dialog pemilih titik tampil di Chrome. Penyimpanan titik dan koordinat perangkat melalui UI belum diperiksa menyeluruh. |
+| AC-10 | PASS | Tile OSM dirender pada build Web melalui peta pengemudi dan pemilih asal. |
+| AC-11 | PASS | Atribusi OSM dan tautan perbaikan peta terlihat bersama rute pada Chrome mobile. |
+| AC-12 | PASS | Polyline mengikuti geometri OSRM aktual pada Chrome, dengan titik pengiriman fixture. |
+| AC-13 | PASS | Respons aktual memberi jarak numerik dan digunakan untuk estimasi. |
+| AC-14 | PASS | Respons aktual memberi durasi numerik dan digunakan untuk estimasi. |
+| AC-15 | PASS | Tes Flutter memverifikasi kegagalan penyedia dan penolakan koordinat sebelum permintaan. |
+| AC-16 | PARTIAL | Tugas dan detail pengemudi tersedia. Alur akun aktual belum dituntaskan. |
+| AC-17 | PASS | SQL lokal menolak keberangkatan sebelum muat selesai. |
+| AC-18 | PASS | SQL lokal menerima keberangkatan yang memenuhi syarat dan menguji retry. |
+| AC-19 | PARTIAL | Penanganan izin dan layanan GPS ada. Penolakan/pemberian izin perangkat belum diverifikasi. |
+| AC-20 | BLOCKED | GPS Web aktual belum diverifikasi. |
+| AC-21 | PARTIAL | APK dengan izin lokasi foreground berhasil dipasang dan dibuka. Sampel Android belum direkam. |
+| AC-22 | PASS | RPC lokal menerima sampel dari pengemudi yang ditugaskan ketika perjalanan aktif. |
+| AC-23 | PASS | RPC dan RLS lokal menolak GPS lintas pengemudi. |
+| AC-24 | PARTIAL | Publikasi kedua tabel terverifikasi pada Supabase aktual. Pengiriman event ke sesi aplikasi belum diuji. |
+| AC-25 | PARTIAL | Workspace peta Admin tersedia. Siaran aktual belum diuji. |
+| AC-26 | PASS | Tes Flutter memverifikasi batas usia posisi. Tampilan dengan posisi aktual belum diverifikasi. |
+| AC-27 | PASS | Laporan tiba pengemudi teruji dalam SQL lokal. |
+| AC-28 | PASS | Transisi izin bongkar demo ditolak sebelum tiba untuk alokasi terkait. |
+| AC-29 | PASS | RPC QR bongkar yang sudah ada dipakai kembali dan diuji dalam transaksi lokal. |
+| AC-30 | PASS | Penyelesaian hanya lolos setelah semua unit bongkar terverifikasi. |
+| AC-31 | PASS | Reservasi selesai dilepas dan identitas unit terkirim tidak masuk kembali ke pool. |
+| AC-32 | PASS | Armada tersedia setelah operasi selesai. Pelepasan manual saat pengiriman aktif ditolak. |
+| AC-33 | PASS | Timeline dan pencegahan event keberangkatan ganda diverifikasi lokal. |
+| AC-34 | PARTIAL | Histori per peran dan akses pengemudi ke alokasi historis teruji di SQL. Rute histori belum diuji visual. |
+| AC-35 | PASS | RBAC lokal menolak GPS dan aksi keberangkatan oleh Admin. |
+| AC-36 | PASS | RBAC lokal menolak mutasi jadwal oleh Gudang dan mengizinkan QR yang sah. |
+| AC-37 | PASS | RBAC lokal menolak pembacaan dan perubahan kiriman pengemudi lain. |
+| AC-38 | PASS | RLS, grant langsung dan RPC diuji lokal serta pada Supabase aktual. |
+| AC-39 | PASS | Enam tes viewer GLB dan build Vite lulus. |
+| AC-40 | PASS | Suite SQL QR lama dan integrasi QR pengiriman lulus lokal. |
+| AC-41 | PASS | Tema, tipografi, dan ikon FleetLoad terlihat pada bukti render widget. Pemeriksaan live modul peta tetap terbuka. |
+| AC-42 | PASS | Lima lebar diperiksa lewat render widget dan Chrome dengan fixture. Sesi Gudang aktual juga membuka modul Pengiriman pada emulator. |
+| AC-43 | PARTIAL | Cleanup ada pada listener, GPS dan map. Verifikasi lifecycle perangkat aktual tertunda. |
+| AC-44 | PASS | 66 tes Flutter, 6 tes viewer dan 6 suite SQL lokal lulus. |
+| AC-45 | PASS | Build Web release selesai. |
+| AC-46 | PASS | APK rilis berhasil dibangun dan dipasang pada Pixel 7 API 36. |
+| AC-47 | PASS | Migrasi Supabase aktual, katalog akses dan transaksi lintas peran terverifikasi. Pengujian melalui sesi aplikasi tetap tercatat terpisah. |
+| AC-48 | PASS | Fase ini dicatat di laporan kumulatif. |
+
+### Tindak lanjut Phase 2.7 dan 2.8
+
+- Phase 2.7 memuat audit konfigurasi Auth publik, riwayat migrasi live, tes balapan dua koneksi, uji kamera fisik QR, uji GPS Web/Android fisik dan Realtime tiga sesi, penyelesaian uji browser end-to-end, serta pembatasan origin pesan iframe viewer yang sudah dicatat sebelumnya.
+- Phase 2.8 perlu mengukur biaya pembaruan marker saat armada bertambah, penggunaan GPS dan jaringan pada perangkat, anggaran tile, serta retensi histori GPS sebelum jumlah data bertambah.
+- Phase 2.6 dapat memakai model pengiriman dan agregat yang sudah terverifikasi di Supabase. Kesiapan operasional lintas modul tetap **PARTIAL** sampai alur aplikasi dan pelacakan aktual diuji. Phase 2.6 belum dimulai.

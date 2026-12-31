@@ -127,7 +127,10 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
       return;
     }
 
-    final totalUnits = candidates.fold<int>(0, (s, c) => s + c.selectedQuantity);
+    final totalUnits = candidates.fold<int>(
+      0,
+      (s, c) => s + c.selectedQuantity,
+    );
     if (totalUnits > kMaxAllocationUnits) {
       _setNotice(
         'Jumlah total unit ($totalUnits) melebihi batas $kMaxAllocationUnits unit.',
@@ -141,10 +144,12 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
       _notice = null;
     });
     try {
-      final existingDraftId =
-          _result?.status == AllocationStatus.draft ? _result?.allocationId : null;
-      final existingCode =
-          _result?.status == AllocationStatus.draft ? _result?.allocationCode : null;
+      final existingDraftId = _result?.status == AllocationStatus.draft
+          ? _result?.allocationId
+          : null;
+      final existingCode = _result?.status == AllocationStatus.draft
+          ? _result?.allocationCode
+          : null;
       final computed = await ref.read(allocationRunnerProvider)(
         vehicle: _toVehicle(fleetRec),
         cargos: candidates,
@@ -285,7 +290,9 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
         _result = fresh;
         _submitting = false;
       });
-      _setNotice('Alokasi ${fresh.allocationCode} dibatalkan dan reservasi dilepas.');
+      _setNotice(
+        'Alokasi ${fresh.allocationCode} dibatalkan dan reservasi dilepas.',
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -419,14 +426,17 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
           if (h.status == AllocationStatus.confirmed) h.fleetId,
     };
 
-    final filteredCargos = cargos.where((c) {
-      final matchCat =
-          _cargoCategory == 'all' || c.category == _cargoCategory;
-      final matchQuery = _cargoQuery.trim().isEmpty || c.matches(_cargoQuery);
-      final available =
-          c.number('quantity').toInt() - (reservations[c.id] ?? 0);
-      return matchCat && matchQuery && available > 0;
-    }).toList(growable: false);
+    final filteredCargos = cargos
+        .where((c) {
+          final matchCat =
+              _cargoCategory == 'all' || c.category == _cargoCategory;
+          final matchQuery =
+              _cargoQuery.trim().isEmpty || c.matches(_cargoQuery);
+          final available =
+              c.number('quantity').toInt() - (reservations[c.id] ?? 0);
+          return matchCat && matchQuery && available > 0;
+        })
+        .toList(growable: false);
 
     final lockedResult =
         _result != null && _result!.status != AllocationStatus.draft;
@@ -442,7 +452,10 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     final previewFleet =
         selectedFleetRec ??
         fleets
-            .where((f) => f.status == 'available' && !confirmedFleetIds.contains(f.id))
+            .where(
+              (f) =>
+                  f.status == 'available' && !confirmedFleetIds.contains(f.id),
+            )
             .firstOrNull ??
         fleets.firstOrNull;
 
@@ -486,7 +499,8 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                       width: wide
                           ? (constraints.maxWidth - FleetSpace.md) / 2
                           : constraints.maxWidth,
-                      onTap: fleet.status != 'available' ||
+                      onTap:
+                          fleet.status != 'available' ||
                               confirmedFleetIds.contains(fleet.id)
                           ? null
                           : () => setState(() => _selectedFleetId = fleet.id),
@@ -521,7 +535,10 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Kategori'),
                     items: [
-                      const DropdownMenuItem(value: 'all', child: Text('Semua')),
+                      const DropdownMenuItem(
+                        value: 'all',
+                        child: Text('Semua'),
+                      ),
                       for (final entry in cargoCategories.entries)
                         DropdownMenuItem(
                           value: entry.key,
@@ -543,8 +560,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
             const EmptyPanel(
               icon: Icons.inventory_2_outlined,
               title: 'Tidak ada muatan tersedia',
-              description:
-                  'Semua muatan sudah tereservasi penuh atau tidak cocok dengan filter.',
+              description: 'Semua muatan sudah tereservasi penuh atau tidak cocok dengan filter.',
             )
           else
             FleetPanel(
@@ -573,8 +589,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
           _StepHeader(
             step: '03',
             title: 'Jalankan alokasi 3D',
-            subtitle:
-                'Heuristik Extreme Point deterministik (pendekatan, bukan optimal matematis).',
+            subtitle: 'Heuristik Extreme Point deterministik (pendekatan, bukan optimal matematis).',
           ),
           const SizedBox(height: FleetSpace.md),
           Wrap(
@@ -623,8 +638,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
           _StepHeader(
             step: '05',
             title: 'Simpan atau konfirmasi',
-            subtitle:
-                'Draft tidak mereservasi muatan. Konfirmasi menjalankan validasi transaksi penuh di server.',
+            subtitle: 'Draft tidak mereservasi muatan. Konfirmasi menjalankan validasi transaksi penuh di server.',
           ),
           const SizedBox(height: FleetSpace.md),
           Wrap(
@@ -655,7 +669,8 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                   label: const Text('Buka Verifikasi QR'),
                 ),
               if (result.allocationId != null &&
-                  result.status != AllocationStatus.cancelled)
+                  result.status != AllocationStatus.cancelled &&
+                  result.status != AllocationStatus.fulfilled)
                 OutlinedButton.icon(
                   onPressed: _submitting ? null : _cancel,
                   icon: const Icon(Icons.cancel_outlined),
@@ -697,7 +712,9 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     }
 
     final rows = historyAsync.requireValue
-        .where((r) => _historyFilter == 'all' || r.status.value == _historyFilter)
+        .where(
+          (r) => _historyFilter == 'all' || r.status.value == _historyFilter,
+        )
         .toList(growable: false);
 
     return Column(
@@ -748,7 +765,8 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                         FleetStatus(
                           row.status.label,
                           tone: switch (row.status) {
-                            AllocationStatus.confirmed => StatusTone.success,
+                            AllocationStatus.confirmed ||
+                            AllocationStatus.fulfilled => StatusTone.success,
                             AllocationStatus.draft => StatusTone.warning,
                             AllocationStatus.cancelled => StatusTone.neutral,
                           },
@@ -798,10 +816,7 @@ class _StepHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          step,
-          style: text.titleLarge?.copyWith(color: FleetColors.red),
-        ),
+        Text(step, style: text.titleLarge?.copyWith(color: FleetColors.red)),
         const SizedBox(width: FleetSpace.md),
         Expanded(
           child: Column(
@@ -881,7 +896,10 @@ class _FleetChoiceTile extends StatelessWidget {
                         ),
                       ),
                       if (hasActiveAllocation)
-                        const FleetStatus('Teralokasi', tone: StatusTone.warning)
+                        const FleetStatus(
+                          'Teralokasi',
+                          tone: StatusTone.warning,
+                        )
                       else if (fleet.status != 'available')
                         FleetStatus(
                           fleetStatuses[fleet.status] ?? fleet.status,
@@ -1054,13 +1072,16 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                       child: Text(
                         (result.fleetSnapshot['vehicle_name'] ?? 'Armada')
                             as String,
-                        style: text.headlineSmall?.copyWith(color: Colors.white),
+                        style: text.headlineSmall?.copyWith(
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     FleetStatus(
                       result.status.label,
                       tone: switch (result.status) {
-                        AllocationStatus.confirmed => StatusTone.success,
+                        AllocationStatus.confirmed ||
+                        AllocationStatus.fulfilled => StatusTone.success,
                         AllocationStatus.draft => StatusTone.warning,
                         AllocationStatus.cancelled => StatusTone.neutral,
                       },
@@ -1088,12 +1109,14 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                       label: 'Tidak teralokasi',
                     ),
                     _SummaryMetric(
-                      value: '${quantityText(result.volumeUtilizationPercent)}%',
+                      value:
+                          '${quantityText(result.volumeUtilizationPercent)}%',
                       label:
                           'Volume (${quantityText(result.totalAllocatedVolumeM3, decimals: 3)} m³)',
                     ),
                     _SummaryMetric(
-                      value: '${quantityText(result.weightUtilizationPercent)}%',
+                      value:
+                          '${quantityText(result.weightUtilizationPercent)}%',
                       label:
                           'Berat (${quantityText(result.totalAllocatedWeightKg)} / ${quantityText(result.maxPayloadKg)} kg)',
                     ),
@@ -1210,10 +1233,7 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FleetStatus(
-                        u.reasonCode.code,
-                        tone: StatusTone.error,
-                      ),
+                      FleetStatus(u.reasonCode.code, tone: StatusTone.error),
                       const SizedBox(width: FleetSpace.sm),
                       Expanded(
                         child: Text(

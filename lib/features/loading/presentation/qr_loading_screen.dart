@@ -11,6 +11,7 @@ import '../../../core/widgets/ui.dart';
 import '../../allocation/data/allocation_repository.dart';
 import '../../auth/domain/profile.dart';
 import '../../inventory/inventory_data.dart';
+import '../../shipments/shipment_repository.dart';
 import '../../visualization/allocation_viewer_panel.dart';
 import '../data/loading_repository.dart';
 import '../domain/loading_models.dart';
@@ -24,11 +25,13 @@ class QrLoadingScreen extends ConsumerStatefulWidget {
     required this.accountId,
     required this.role,
     this.unloadOnly = false,
+    this.initialAllocationId,
   });
 
   final String accountId;
   final UserRole role;
   final bool unloadOnly;
+  final String? initialAllocationId;
 
   @override
   ConsumerState<QrLoadingScreen> createState() => _QrLoadingScreenState();
@@ -56,7 +59,20 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedAllocationId = widget.initialAllocationId;
     _mode = _isDriverMode ? QrScanType.unload : QrScanType.load;
+  }
+
+  @override
+  void didUpdateWidget(QrLoadingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialAllocationId != null &&
+        oldWidget.initialAllocationId != widget.initialAllocationId) {
+      _selectedAllocationId = widget.initialAllocationId;
+      _cameraActive = false;
+      _lastOutcome = null;
+      _errorNotice = null;
+    }
   }
 
   @override
@@ -287,12 +303,29 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
             final selectedSummary = allocations.firstWhere(
               (a) => a.id == activeId,
             );
-            final sessionAsync = ref.watch(
-              loadingSessionProvider((
-                accountId: widget.accountId,
-                allocationId: activeId,
-              )),
-            );
+            final sessionProvider = loadingSessionProvider((
+              accountId: widget.accountId,
+              allocationId: activeId,
+            ));
+            final shipmentProvider = activeAllocationShipmentProvider((
+              accountId: widget.accountId,
+              allocationId: activeId,
+            ));
+            final linked = _canVerify
+                ? ref.watch(shipmentProvider).asData?.value
+                : null;
+            if (_canVerify &&
+                TickerMode.valuesOf(context).enabled &&
+                ModalRoute.isCurrentOf(context) != false) {
+              ref.listen(shipmentChangesProvider(widget.accountId), (_, next) {
+                final event = next.asData?.value.kind;
+                if (event != null && event != ShipmentChange.location) {
+                  ref.invalidate(sessionProvider);
+                  ref.invalidate(shipmentProvider);
+                }
+              });
+            }
+            final sessionAsync = ref.watch(sessionProvider);
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -329,6 +362,7 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
                     selectedSummary,
                     session,
                     offline: offline,
+                    shipmentLinked: linked != null,
                   ),
                 ),
               ],
@@ -344,6 +378,7 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
     AllocationSummary summary,
     LoadingSessionData session, {
     required bool offline,
+    required bool shipmentLinked,
   }) {
     final text = Theme.of(context).textTheme;
     final (statusLabel, action, actionLabel) = switch (session.physicalStatus) {
@@ -352,6 +387,11 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
         'Sedang muat',
         session.pendingCount == 0 ? 'complete_loading' : null,
         'Selesaikan muat',
+      ),
+      'loading_completed' when shipmentLinked => (
+        'Muat selesai · menunggu pengemudi tiba',
+        null,
+        '',
       ),
       'loading_completed' => (
         'Muat selesai',

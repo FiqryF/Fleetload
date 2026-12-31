@@ -65,7 +65,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: rolePath(entry.key, tab.segment),
-                    builder: (_, _) => RolePage(role: entry.key, tab: tab),
+                    builder: (_, state) => RolePage(
+                      role: entry.key,
+                      tab: tab,
+                      allocationId: state.uri.queryParameters['alokasi'],
+                    ),
                   ),
                 ],
               ),

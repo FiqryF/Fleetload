@@ -10,6 +10,7 @@ import '../auth/domain/profile.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../loading/presentation/qr_loading_screen.dart';
 import '../loading/presentation/qr_scan_history_screen.dart';
+import '../shipments/shipment_workspace.dart';
 import '../visualization/viewer_screen.dart';
 import 'admin_home.dart';
 import '../inventory/inventory_data.dart';
@@ -17,10 +18,16 @@ import '../inventory/inventory_screen.dart';
 import 'operations_home.dart';
 
 class RolePage extends ConsumerWidget {
-  const RolePage({super.key, required this.role, required this.tab});
+  const RolePage({
+    super.key,
+    required this.role,
+    required this.tab,
+    this.allocationId,
+  });
 
   final UserRole role;
   final RoleTab tab;
+  final String? allocationId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,6 +89,7 @@ class RolePage extends ConsumerWidget {
       key: ValueKey((accountId, role, 'loading')),
       accountId: accountId,
       role: role,
+      initialAllocationId: allocationId,
     ),
     (UserRole.driver, 'unloading') when accountId != null => QrLoadingScreen(
       key: ValueKey((accountId, role, 'unloading')),
@@ -89,11 +97,28 @@ class RolePage extends ConsumerWidget {
       role: UserRole.driver,
       unloadOnly: true,
     ),
+    (UserRole.warehouse, 'riwayat-qr') || (UserRole.driver, 'riwayat-qr')
+        when accountId != null =>
+      QrScanHistoryScreen(
+        key: ValueKey((accountId, role, 'riwayat')),
+        accountId: accountId,
+        role: role,
+      ),
+    (UserRole.admin, 'distribusi') ||
+    (UserRole.warehouse, 'pengiriman') ||
     (UserRole.warehouse, 'riwayat') ||
-    (UserRole.driver, 'riwayat') when accountId != null => QrScanHistoryScreen(
-      key: ValueKey((accountId, role, 'riwayat')),
+    (UserRole.driver, 'tugas') ||
+    (UserRole.driver, 'peta') ||
+    (UserRole.driver, 'riwayat') when accountId != null => ShipmentWorkspace(
+      key: ValueKey((accountId, role, tab.segment)),
       accountId: accountId,
       role: role,
+      mode: switch (tab.segment) {
+        'peta' => ShipmentWorkspaceMode.map,
+        'riwayat' => ShipmentWorkspaceMode.history,
+        'tugas' => ShipmentWorkspaceMode.tasks,
+        _ => ShipmentWorkspaceMode.overview,
+      },
     ),
     (_, 'armada') || (_, 'muatan') when accountId != null => InventoryScreen(
       key: ValueKey((accountId, role, tab.segment)),
