@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
+import '../../core/widgets/bento_ui.dart';
 import '../../core/widgets/ui.dart';
 import '../auth/presentation/auth_controller.dart';
 
@@ -90,8 +91,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final profile = widget.auth.profile;
     if (profile == null) return const SizedBox.shrink();
+    final initial = profile.fullName.trim().isNotEmpty
+        ? profile.fullName.trim().characters.first.toUpperCase()
+        : 'F';
     return Scaffold(
+      backgroundColor: FleetColors.background,
       appBar: AppBar(
+        backgroundColor: FleetColors.background,
         leading: BackButton(
           onPressed: () {
             if (context.canPop()) {
@@ -110,46 +116,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(width: FleetSpace.md),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
       ),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(FleetSpace.lg),
           child: ContentWidth(
-            maxWidth: 880,
+            maxWidth: 920,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FleetPanel(
-                  child: Row(
-                    children: [
-                      const CircleAvatar(
-                        radius: 25,
-                        backgroundColor: FleetColors.redWash,
-                        foregroundColor: FleetColors.redDark,
-                        child: Icon(Icons.person_outline),
-                      ),
-                      const SizedBox(width: FleetSpace.lg),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              profile.role.label,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            Text(
-                              profile.email,
-                              style: const TextStyle(color: FleetColors.muted),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                FleetPhotoHero(
+                  photoKey: 'dispatch_hub',
+                  label: profile.role.label,
+                  title: profile.fullName.isNotEmpty
+                      ? profile.fullName
+                      : profile.role.label,
+                  subtitle: profile.email,
+                  minHeight: 156,
+                  trailing: CircleAvatar(
+                    radius: 30,
+                    backgroundColor: FleetColors.redWash,
+                    foregroundColor: FleetColors.redDark,
+                    child: Text(
+                      initial,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(color: FleetColors.redDark),
+                    ),
                   ),
                 ),
                 const SizedBox(height: FleetSpace.lg),
@@ -193,6 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _personalPanel(BuildContext context) => _formPanel(
     context,
     key: _profileForm,
+    step: '01',
     title: 'Informasi akun',
     children: [
       TextFormField(
@@ -227,6 +221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _passwordPanel(BuildContext context) => _formPanel(
     context,
     key: _passwordForm,
+    step: '02',
     title: 'Ganti kata sandi',
     children: [
       _passwordField(
@@ -268,15 +263,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _formPanel(
     BuildContext context, {
     required GlobalKey<FormState> key,
+    required String step,
     required String title,
     required List<Widget> children,
-  }) => FleetPanel(
+  }) => FleetBentoTile(
+    padding: const EdgeInsets.all(FleetSpace.xl),
     child: Form(
       key: key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          FleetSectionHeader(step: step, title: title),
           for (final child in children) ...[
             const SizedBox(height: FleetSpace.lg),
             child,

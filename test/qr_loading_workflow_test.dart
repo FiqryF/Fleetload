@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fleetload/app/theme/fleet_theme.dart';
 import 'package:fleetload/features/allocation/domain/allocation_models.dart';
 import 'package:fleetload/features/auth/domain/profile.dart';
@@ -93,7 +95,88 @@ LoadAllocationResult _stackedConfirmedAllocation() {
   );
 }
 
+class _LostScanResponseFixture extends QrLoadingFixture {
+  _LostScanResponseFixture({required super.allocation})
+    : super(role: UserRole.warehouse, actorId: 'warehouse-1');
+
+  final requestKeys = <String?>[];
+  QrScanOutcome? _accepted;
+
+  @override
+  Future<QrScanOutcome> verifyLoadingScan({
+    required String allocationId,
+    required String scannedCode,
+    required QrVerificationMethod method,
+    String notes = '',
+    String? idempotencyKey,
+  }) async {
+    requestKeys.add(idempotencyKey);
+    if (_accepted case final result? when requestKeys.first == idempotencyKey) {
+      return result;
+    }
+    _accepted = await super.verifyLoadingScan(
+      allocationId: allocationId,
+      scannedCode: scannedCode,
+      method: method,
+      notes: notes,
+      idempotencyKey: idempotencyKey,
+    );
+    throw TimeoutException('Response lost after the scan was accepted');
+  }
+}
+
 void main() {
+  testWidgets('QR retry reuses the request after a lost response', (
+    tester,
+  ) async {
+    final fixture = _LostScanResponseFixture(
+      allocation: _stackedConfirmedAllocation(),
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [qrLoadingRepositoryProvider.overrideWithValue(fixture)],
+        child: MaterialApp(
+          theme: fleetTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: QrLoadingScreen(
+                accountId: 'warehouse-1',
+                role: UserRole.warehouse,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final field = find.widgetWithText(
+      TextField,
+      'Masukkan atau pindai kode QR',
+    );
+    final submit = find.widgetWithText(FilledButton, 'Verifikasi muat');
+    final code = demoUnitToken(1);
+    await tester.enterText(field, code);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(fixture.requestKeys, hasLength(1));
+    expect(fixture.requestKeys.single, isNotNull);
+    expect(tester.widget<TextField>(field).controller!.text, code);
+    expect(find.text('0 / 2'), findsNWidgets(2));
+
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(fixture.requestKeys, hasLength(2));
+    expect(fixture.requestKeys.last, fixture.requestKeys.first);
+    expect(find.text('1 / 2'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+  });
+
   testWidgets(
     'warehouse loading enforces support order, blocks duplicates, and logs scans',
     (tester) async {

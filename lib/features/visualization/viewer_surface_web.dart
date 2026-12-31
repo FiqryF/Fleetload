@@ -1,17 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
+import '../allocation/domain/allocation_viewer_contract.dart';
 import 'viewer_bridge.dart';
 
 class ViewerSurface extends StatefulWidget {
-  const ViewerSurface({
-    super.key,
-    required this.bus,
-    this.onEvent,
-  });
+  const ViewerSurface({super.key, required this.bus, this.onEvent});
 
   final ViewerCommandBus bus;
   final ValueChanged<Map<String, Object?>>? onEvent;
@@ -33,25 +31,42 @@ class _ViewerSurfaceState extends State<ViewerSurface> {
   }
 
   void _post(Map<String, Object?> command) {
+    // The scripts-only sandbox gives the recipient an opaque origin.
+    // The command is addressed directly to this iframe's WindowProxy.
     _frame?.contentWindow?.postMessage(command.jsify(), '*'.toJS);
   }
 
   void _onMessage(web.MessageEvent event) {
     final frameWindow = _frame?.contentWindow;
-    if (frameWindow == null) return;
-    final raw = event.data.dartify();
-    if (raw is! Map) return;
-    final message = Map<String, Object?>.from(
-      raw.map((k, v) => MapEntry(k.toString(), v)),
-    );
-    // Validate viewer source signature (works cleanly with sandboxed opaque-origin iframes).
-    if (message['source'] != 'fleetload-viewer') return;
+    final source = event.source;
+    if (frameWindow == null ||
+        source == null ||
+        !source.strictEquals(frameWindow).toDart ||
+        event.origin != 'null') {
+      return;
+    }
+
+    final raw = event.data;
+    if (raw == null || !raw.isA<JSString>()) return;
+    final serialized = (raw as JSString).toDart;
+    if (serialized.length > 16384) return;
+    final Map<String, Object?> message;
+    try {
+      final decoded = jsonDecode(serialized);
+      if (decoded is! Map<String, dynamic>) return;
+      message = decoded;
+    } on FormatException {
+      return;
+    }
+    if (!_validViewerEvent(message)) return;
     final type = message['type'];
     if (type == 'viewerReady') {
       widget.bus.markReady();
+    } else if (!widget.bus.isReady && type != 'viewerError') {
+      return;
     } else if (type == 'requestModelBinary') {
       final modelKey = message['modelKey'];
-      if (modelKey is String && modelKey.startsWith('assets/models/')) {
+      if (modelKey is String) {
         unawaited(_sendBinary(modelKey));
       }
       return;
@@ -108,4 +123,32 @@ class _ViewerSurfaceState extends State<ViewerSurface> {
       });
     },
   );
+}
+
+bool _validViewerEvent(Map<String, Object?> message) {
+  if (message['source'] != 'fleetload-viewer' || message['version'] != 2) {
+    return false;
+  }
+  return switch (message['type']) {
+    'viewerReady' =>
+      message['protocolVersion'] == 2 && message['supportsWebGL'] == true,
+    'requestModelBinary' =>
+      message['modelKey'] == kUnitCargoBoxModelPath ||
+          kVehicleModelManifest.values.any(
+            (model) => model.modelPath == message['modelKey'],
+          ),
+    'modelLoaded' =>
+      kVehicleModelManifest.containsKey(message['vehicleType']) &&
+          message['cargoCount'] is num,
+    'viewerWarning' || 'viewerError' => message['message'] is String,
+    'playbackState' =>
+      message['mode'] is String &&
+          message['status'] is String &&
+          message['currentStep'] is num &&
+          message['totalSteps'] is num &&
+          message['speed'] is num,
+    'cargoSelected' =>
+      message['placementId'] == null || message['placementId'] is String,
+    _ => false,
+  };
 }

@@ -18,7 +18,10 @@ class RoleShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = roleTabs[role]!;
-    final wide = MediaQuery.sizeOf(context).width >= FleetSpace.desktop;
+    final shortcuts = secondaryRoleTabs[role] ?? const <RoleTab>[];
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= FleetSpace.desktop;
+    final showShortcuts = width >= 960;
     final offline =
         ref
             .watch(connectivityProvider)
@@ -26,33 +29,78 @@ class RoleShell extends ConsumerWidget {
             ?.value
             .contains(ConnectivityResult.none) ??
         false;
+
     return Scaffold(
+      backgroundColor: FleetColors.background,
       appBar: AppBar(
-        toolbarHeight: 68,
+        toolbarHeight: 62,
+        backgroundColor: FleetColors.background,
         titleSpacing: 0,
         title: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: FleetSpace.lg),
+          padding: EdgeInsets.symmetric(
+            horizontal: wide ? FleetSpace.xxl : FleetSpace.lg,
+          ),
           child: ContentWidth(
             child: Row(
               children: [
-                const Brand(),
-                const Spacer(),
-                if (offline)
+                const Brand(height: 24),
+                if (showShortcuts && shortcuts.isNotEmpty) ...[
+                  const SizedBox(width: FleetSpace.xl),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final tab in shortcuts) ...[
+                            _TopShortcut(
+                              tab: tab,
+                              onTap: () =>
+                                  context.push(rolePath(role, tab.segment)),
+                            ),
+                            const SizedBox(width: FleetSpace.xs),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                if (offline) ...[
                   const Tooltip(
                     message: 'Tidak ada koneksi jaringan',
-                    child: Icon(Icons.wifi_off),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: FleetColors.redWash,
+                        borderRadius: FleetRadius.pill,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(
+                          Icons.wifi_off,
+                          size: 18,
+                          color: FleetColors.redDark,
+                        ),
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: FleetSpace.xs),
+                ],
                 IconButton(
                   tooltip: 'Profil',
                   onPressed: () => context.push('/profil'),
                   icon: const DecoratedBox(
                     decoration: BoxDecoration(
-                      color: FleetColors.alternate,
-                      borderRadius: FleetRadius.control,
+                      color: FleetColors.surface,
+                      borderRadius: FleetRadius.pill,
+                      boxShadow: FleetShadows.bento,
                     ),
                     child: Padding(
-                      padding: EdgeInsets.all(FleetSpace.sm),
-                      child: Icon(Icons.person_outline, size: 20),
+                      padding: EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 20,
+                        color: FleetColors.ink,
+                      ),
                     ),
                   ),
                 ),
@@ -60,32 +108,25 @@ class RoleShell extends ConsumerWidget {
             ),
           ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
       ),
       body: shell,
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
           padding: wide
-              ? const EdgeInsets.fromLTRB(24, 8, 24, 16)
-              : EdgeInsets.zero,
+              ? const EdgeInsets.fromLTRB(24, 6, 24, 14)
+              : const EdgeInsets.fromLTRB(10, 6, 10, 10),
           child: ContentWidth(
-            maxWidth: wide ? 610 : FleetSpace.maxContent,
-            child: Material(
-              color: FleetColors.surface,
-              shape: wide
-                  ? const RoundedRectangleBorder(
-                      borderRadius: FleetRadius.panel,
-                      side: BorderSide(color: FleetColors.border),
-                    )
-                  : const Border(top: BorderSide(color: FleetColors.border)),
-              clipBehavior: Clip.antiAlias,
-              child: IntrinsicHeight(
+            maxWidth: wide ? 560 : FleetSpace.maxContent,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: FleetColors.ink,
+                borderRadius: BorderRadius.all(Radius.circular(28)),
+                boxShadow: FleetShadows.floatingDock,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(5),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var index = 0; index < tabs.length; index++)
                       Expanded(
@@ -109,6 +150,41 @@ class RoleShell extends ConsumerWidget {
   }
 }
 
+class _TopShortcut extends StatelessWidget {
+  const _TopShortcut({required this.tab, required this.onTap});
+
+  final RoleTab tab;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: FleetRadius.pill,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: FleetRadius.pill,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(tab.icon, size: 16, color: FleetColors.muted),
+              const SizedBox(width: 6),
+              Text(
+                tab.label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: FleetColors.inkSoft,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DockTab extends StatelessWidget {
   const _DockTab({
     required this.tab,
@@ -122,43 +198,50 @@ class _DockTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? FleetColors.redDark : FleetColors.muted;
+    final color = selected ? Colors.white : const Color(0xFFC9C5BE);
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       selected: selected,
       button: true,
-      child: Ink(
-        decoration: BoxDecoration(
-          color: selected ? FleetColors.redWash : FleetColors.surface,
-          border: Border(
-            top: BorderSide(
-              color: selected ? FleetColors.red : Colors.transparent,
-              width: 2,
-            ),
-          ),
-        ),
+      label: tab.label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: const BorderRadius.all(Radius.circular(22)),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 62),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: FleetSpace.sm,
-                horizontal: 2,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(tab.icon, size: 21, color: color),
-                  const SizedBox(height: FleetSpace.xs),
-                  Text(
+          borderRadius: const BorderRadius.all(Radius.circular(22)),
+          splashColor: Colors.white12,
+          child: AnimatedContainer(
+            duration: reduce ? Duration.zero : FleetMotion.standard,
+            curve: FleetMotion.curve,
+            constraints: const BoxConstraints(minHeight: 54),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            decoration: BoxDecoration(
+              color: selected ? FleetColors.red : Colors.transparent,
+              borderRadius: const BorderRadius.all(Radius.circular(22)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(tab.icon, size: 20, color: color),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                     tab.label,
+                    maxLines: 1,
+                    softWrap: false,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: color),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import '../../../app/router/role_routes.dart';
 import '../../../app/theme/fleet_theme.dart';
 import '../../../core/services/connectivity.dart';
+import '../../../core/widgets/asset_catalog.dart';
+import '../../../core/widgets/bento_ui.dart';
 import '../../../core/widgets/ui.dart';
 import '../../allocation/data/allocation_repository.dart';
 import '../../auth/domain/profile.dart';
@@ -439,142 +441,174 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
         )
         .firstOrNull;
 
-    final hero = DecoratedBox(
-      decoration: const BoxDecoration(
-        color: FleetColors.ink,
-        borderRadius: FleetRadius.hero,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(FleetSpace.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final hero = ClipRRect(
+      borderRadius: FleetRadius.hero,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: FleetColors.ink,
+          boxShadow: FleetShadows.bento,
+        ),
+        child: Stack(
           children: [
-            Wrap(
-              spacing: FleetSpace.sm,
-              runSpacing: FleetSpace.sm,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  '${summary.allocationCode} · ${summary.vehicleName}',
-                  style: text.titleLarge?.copyWith(color: Colors.white),
-                ),
-                FleetStatus(
-                  statusLabel,
-                  tone: _mode == QrScanType.load
-                      ? StatusTone.warning
-                      : StatusTone.success,
-                ),
-              ],
+            Positioned.fill(
+              child: Image.asset(
+                editorialPhotoAsset('qr_warehouse_scan'),
+                fit: BoxFit.cover,
+                alignment: Alignment.centerRight,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
-            const SizedBox(height: FleetSpace.xs),
-            Text(
-              '${summary.licensePlate} · ${summary.allocatedQuantity} unit teralokasi',
-              style: text.bodyMedium?.copyWith(color: FleetColors.warm),
-            ),
-            const SizedBox(height: FleetSpace.lg),
-            if (!_isDriverMode) ...[
-              Wrap(
-                spacing: FleetSpace.sm,
-                runSpacing: FleetSpace.sm,
-                children: [
-                  _ModeChip(
-                    label: 'Verifikasi Muat',
-                    icon: Icons.upload_outlined,
-                    selected: _mode == QrScanType.load,
-                    onTap: () => setState(() {
-                      if (_submitting) return;
-                      _cameraActive = false;
-                      _mode = QrScanType.load;
-                      _lastOutcome = null;
-                    }),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xF51C1C1C),
+                      Color(0xE01C1C1C),
+                      Color(0x881C1C1C),
+                    ],
+                    stops: [0.0, 0.62, 1.0],
                   ),
-                  _ModeChip(
-                    label: 'Verifikasi Bongkar',
-                    icon: Icons.download_outlined,
-                    selected: _mode == QrScanType.unload,
-                    onTap: () => setState(() {
-                      if (_submitting) return;
-                      _cameraActive = false;
-                      _mode = QrScanType.unload;
-                      _lastOutcome = null;
-                    }),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(FleetSpace.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: FleetSpace.sm,
+                    runSpacing: FleetSpace.sm,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${summary.allocationCode} · ${summary.vehicleName}',
+                        style: text.titleLarge?.copyWith(color: Colors.white),
+                      ),
+                      FleetStatus(
+                        statusLabel,
+                        tone: _mode == QrScanType.load
+                            ? StatusTone.warning
+                            : StatusTone.success,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: FleetSpace.xs),
+                  Text(
+                    '${summary.licensePlate} · ${summary.allocatedQuantity} unit teralokasi',
+                    style: text.bodyMedium?.copyWith(color: FleetColors.warm),
+                  ),
+                  const SizedBox(height: FleetSpace.lg),
+                  if (!_isDriverMode) ...[
+                    FleetSegmentedControl<QrScanType>(
+                      dark: true,
+                      selected: _mode,
+                      onChanged: (nextMode) => setState(() {
+                        if (_submitting) return;
+                        _cameraActive = false;
+                        _mode = nextMode;
+                        _lastOutcome = null;
+                      }),
+                      options: const [
+                        (
+                          value: QrScanType.load,
+                          label: 'Verifikasi Muat',
+                          icon: Icons.upload_outlined,
+                        ),
+                        (
+                          value: QrScanType.unload,
+                          label: 'Verifikasi Bongkar',
+                          icon: Icons.download_outlined,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: FleetSpace.lg),
+                  ],
+                  Wrap(
+                    spacing: FleetSpace.xl,
+                    runSpacing: FleetSpace.md,
+                    children: [
+                      _HeroMetric(
+                        value: '${session.loadedCount} / ${session.totalCount}',
+                        label: 'Unit dimuat',
+                      ),
+                      _HeroMetric(
+                        value:
+                            '${session.unloadedCount} / ${session.totalCount}',
+                        label: 'Unit dibongkar',
+                      ),
+                      _HeroMetric(
+                        value: '${(progress * 100).round()}%',
+                        label: _mode == QrScanType.load
+                            ? 'Progres muat'
+                            : 'Progres bongkar',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: FleetSpace.md),
+                  FleetProgressTrack(
+                    value: progress,
+                    dark: true,
+                    color: _mode == QrScanType.load
+                        ? FleetColors.red
+                        : FleetColors.green,
+                    height: 8,
+                  ),
+                  const SizedBox(height: FleetSpace.md),
+                  Wrap(
+                    spacing: FleetSpace.sm,
+                    runSpacing: FleetSpace.sm,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() {
+                          _show3d = !_show3d;
+                          _cameraActive = false;
+                        }),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white30),
+                        ),
+                        icon: Icon(
+                          _show3d
+                              ? Icons.visibility_off_outlined
+                              : Icons.view_in_ar_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _show3d ? 'Sembunyikan 3D' : 'Lihat posisi 3D',
+                        ),
+                      ),
+                      if (_canVerify && action != null)
+                        FilledButton(
+                          onPressed: _submitting || offline
+                              ? null
+                              : () => _transition(summary.id, action),
+                          child: Text(actionLabel),
+                        ),
+                      if (widget.role != UserRole.driver &&
+                          session.items.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: () => _printBatch(session.items),
+                          icon: const Icon(Icons.print_outlined),
+                          label: const Text('Cetak semua label'),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.12,
+                            ),
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white30),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: FleetSpace.lg),
-            ],
-            Wrap(
-              spacing: FleetSpace.xl,
-              runSpacing: FleetSpace.md,
-              children: [
-                _HeroMetric(
-                  value: '${session.loadedCount} / ${session.totalCount}',
-                  label: 'Unit dimuat',
-                ),
-                _HeroMetric(
-                  value: '${session.unloadedCount} / ${session.totalCount}',
-                  label: 'Unit dibongkar',
-                ),
-                _HeroMetric(
-                  value: '${(progress * 100).round()}%',
-                  label: _mode == QrScanType.load
-                      ? 'Progres muat'
-                      : 'Progres bongkar',
-                ),
-              ],
-            ),
-            const SizedBox(height: FleetSpace.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: Colors.white12,
-                color: _mode == QrScanType.load
-                    ? FleetColors.red
-                    : FleetColors.green,
-              ),
-            ),
-            const SizedBox(height: FleetSpace.md),
-            Wrap(
-              spacing: FleetSpace.sm,
-              runSpacing: FleetSpace.sm,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => setState(() {
-                    _show3d = !_show3d;
-                    _cameraActive = false;
-                  }),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white30),
-                  ),
-                  icon: Icon(
-                    _show3d
-                        ? Icons.visibility_off_outlined
-                        : Icons.view_in_ar_outlined,
-                    size: 18,
-                  ),
-                  label: Text(_show3d ? 'Sembunyikan 3D' : 'Lihat posisi 3D'),
-                ),
-                if (_canVerify && action != null)
-                  FilledButton(
-                    onPressed: _submitting || offline
-                        ? null
-                        : () => _transition(summary.id, action),
-                    child: Text(actionLabel),
-                  ),
-                if (widget.role != UserRole.driver && session.items.isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => _printBatch(session.items),
-                    icon: const Icon(Icons.print_outlined),
-                    label: const Text('Cetak semua label'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-              ],
             ),
           ],
         ),
@@ -707,11 +741,33 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
           ),
           const SizedBox(height: FleetSpace.md),
           if (scanOpen && next != null) ...[
-            Text(
-              'Rekomendasi berikutnya · #${next.placement.loadingOrder} ${next.placement.cargoName}',
-              style: text.labelLarge,
+            FleetBentoTile(
+              color: FleetColors.redWash,
+              elevated: false,
+              padding: const EdgeInsets.all(FleetSpace.md),
+              child: Row(
+                children: [
+                  const Icon(Icons.flag_outlined, color: FleetColors.redDark),
+                  const SizedBox(width: FleetSpace.sm),
+                  Expanded(
+                    child: Text(
+                      'Rekomendasi berikutnya · #${next.placement.loadingOrder} ${next.placement.cargoName}',
+                      style: text.labelLarge?.copyWith(
+                        color: FleetColors.redDark,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _codeController.text = next.qrCode;
+                      _selectedPlacementId = next.placement.placementId;
+                    }),
+                    child: const Text('Isi'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: FleetSpace.sm),
+            const SizedBox(height: FleetSpace.md),
           ],
           for (final item in sortedItems) ...[
             _LoadingItemRow(
@@ -840,58 +896,14 @@ class _AllocationSelectorStrip extends StatelessWidget {
       child: Row(
         children: [
           for (final alloc in allocations) ...[
-            ChoiceChip(
-              label: Text('${alloc.allocationCode} · ${alloc.vehicleName}'),
+            FleetFilterPill(
+              label: '${alloc.allocationCode} · ${alloc.vehicleName}',
               selected: alloc.id == selectedId,
-              onSelected: (_) => onSelected(alloc.id),
+              onTap: () => onSelected(alloc.id),
             ),
             const SizedBox(width: FleetSpace.sm),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? FleetColors.red : Colors.white12,
-      borderRadius: FleetRadius.control,
-      child: InkWell(
-        borderRadius: FleetRadius.control,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: FleetSpace.md,
-            vertical: FleetSpace.sm,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: Colors.white),
-              const SizedBox(width: FleetSpace.xs),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: Colors.white),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

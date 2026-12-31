@@ -9,6 +9,7 @@ import 'package:fleetload/features/auth/data/auth_repository.dart';
 import 'package:fleetload/features/auth/domain/profile.dart';
 import 'package:fleetload/features/auth/presentation/auth_controller.dart';
 import 'package:fleetload/features/inventory/inventory_data.dart';
+import 'package:fleetload/features/reporting/reporting_data.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,6 +93,13 @@ Future<void> mount(
         authRepositoryProvider.overrideWithValue(fake),
         inventoryRepositoryProvider.overrideWithValue(
           InventoryFixture(fake.account.role),
+        ),
+        dashboardProvider.overrideWith(
+          (ref, scope) async => {
+            'fleet': {'available': 1},
+            'shipments': {'completed': 2},
+            'cargo': {'pending': 3},
+          },
         ),
         connectivityProvider.overrideWith(
           (ref) => Stream.value([ConnectivityResult.wifi]),
@@ -261,9 +269,9 @@ void main() {
       await submit(tester);
       expect(find.text(role.label), findsOneWidget);
       final overview = switch (role) {
-        UserRole.admin => 'Total armada',
-        UserRole.warehouse => 'Kendaraan tersedia',
-        UserRole.driver => 'Box Truck Pasteur · 1200 kg',
+        UserRole.admin => 'Armada aktif',
+        UserRole.warehouse => 'Armada tersedia',
+        UserRole.driver => 'Perjalanan aktif',
       };
       expect(find.text(overview), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);

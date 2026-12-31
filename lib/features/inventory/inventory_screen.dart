@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/asset_catalog.dart';
+import '../../core/widgets/bento_ui.dart';
 import '../../core/widgets/dispatch_art.dart';
 import '../../core/widgets/operations_ui.dart';
 import '../../core/widgets/ui.dart';
@@ -154,55 +155,58 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
-  Widget _toolbar() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      FleetSearchField(
-        label: 'Cari ${kind.item}',
-        onChanged: (value) => setState(() {
-          _search = value;
-          _visible = 25;
-        }),
-      ),
-      const SizedBox(height: FleetSpace.sm),
-      LayoutBuilder(
-        builder: (context, bounds) {
-          final filters = [
-            _filter(
-              kind.isFleet ? 'Jenis kendaraan' : 'Kategori',
-              _category,
-              kind.categories,
-              (value) => _category = value,
-            ),
-            _filter(
-              'Status',
-              _status,
-              kind.statuses,
-              (value) => _status = value,
-            ),
-            if (kind.isFleet && scope.role == UserRole.admin)
-              _filter('Keaktifan', _activity, const {
-                'active': 'Aktif',
-                'inactive': 'Nonaktif',
-              }, (value) => _activity = value),
-          ];
-          final columns = bounds.maxWidth >= 640 ? filters.length : 2;
-          return Wrap(
-            spacing: FleetSpace.sm,
-            runSpacing: FleetSpace.sm,
-            children: [
-              for (final filter in filters)
-                SizedBox(
-                  width:
-                      (bounds.maxWidth - (columns - 1) * FleetSpace.sm) /
-                      columns,
-                  child: filter,
-                ),
-            ],
-          );
-        },
-      ),
-    ],
+  Widget _toolbar() => FleetBentoTile(
+    padding: const EdgeInsets.all(FleetSpace.md),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FleetSearchField(
+          label: 'Cari ${kind.item}',
+          onChanged: (value) => setState(() {
+            _search = value;
+            _visible = 25;
+          }),
+        ),
+        const SizedBox(height: FleetSpace.sm),
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final filters = [
+              _filter(
+                kind.isFleet ? 'Jenis kendaraan' : 'Kategori',
+                _category,
+                kind.categories,
+                (value) => _category = value,
+              ),
+              _filter(
+                'Status',
+                _status,
+                kind.statuses,
+                (value) => _status = value,
+              ),
+              if (kind.isFleet && scope.role == UserRole.admin)
+                _filter('Keaktifan', _activity, const {
+                  'active': 'Aktif',
+                  'inactive': 'Nonaktif',
+                }, (value) => _activity = value),
+            ];
+            final columns = bounds.maxWidth >= 640 ? filters.length : 2;
+            return Wrap(
+              spacing: FleetSpace.sm,
+              runSpacing: FleetSpace.sm,
+              children: [
+                for (final filter in filters)
+                  SizedBox(
+                    width:
+                        (bounds.maxWidth - (columns - 1) * FleetSpace.sm) /
+                        columns,
+                    child: filter,
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    ),
   );
 
   Widget _results(List<InventoryRecord> all) {
@@ -247,7 +251,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InventoryMetrics(metrics: metrics),
-        const SizedBox(height: FleetSpace.xl),
+        const SizedBox(height: FleetSpace.lg),
         _toolbar(),
         const SizedBox(height: FleetSpace.lg),
         Text(
@@ -266,10 +270,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 : 'Coba kata kunci atau pilihan filter lain.',
           )
         else ...[
-          const Divider(height: 1),
           for (final row in filtered.take(_visible)) ...[
             _InventoryListRow(row: row, onTap: () => _detail(row)),
-            const Divider(height: 1),
+            const SizedBox(height: FleetSpace.sm),
           ],
           if (filtered.length > _visible)
             Align(
@@ -297,14 +300,22 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     : 'Katalog kendaraan')
               : 'Inventaris muatan',
           detail: kind.isFleet
-              ? 'Spesifikasi kendaraan dan kapasitas angkut.'
-              : 'Barang masuk dan kesiapan muatan.',
-          artwork: kind.isFleet
-              ? const DispatchArt(alignment: Alignment(.75, .53))
-              : const LogisticsArtwork(alignment: Alignment(-.8, .62)),
+              ? 'Spesifikasi kendaraan, dimensi ruang angkut, dan kapasitas payload.'
+              : 'Barang masuk, dimensi unit, dan kesiapan label QR.',
+          artwork: Image.asset(
+            editorialPhotoAsset(
+              kind.isFleet ? 'freight_highway' : 'warehouse_dock',
+            ),
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => kind.isFleet
+                ? const DispatchArt(alignment: Alignment(.75, .53))
+                : const LogisticsArtwork(alignment: Alignment(-.8, .62)),
+          ),
           dark: kind.isFleet,
         ),
-        const SizedBox(height: FleetSpace.lg),
+        const SizedBox(height: FleetSpace.md),
         Wrap(
           spacing: FleetSpace.sm,
           runSpacing: FleetSpace.sm,
@@ -328,7 +339,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               ),
           ],
         ),
-        const SizedBox(height: FleetSpace.lg),
+        const SizedBox(height: FleetSpace.md),
         if (_mutating || query.isRefreshing) const LinearProgressIndicator(),
         query.when(
           loading: () => const Padding(
@@ -348,41 +359,7 @@ class InventoryMetrics extends StatelessWidget {
   final List<(String, String)> metrics;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      final columns = bounds.maxWidth >= 690 ? metrics.length : 2;
-      final text = Theme.of(context).textTheme;
-      return DecoratedBox(
-        decoration: const BoxDecoration(
-          color: FleetColors.alternate,
-          borderRadius: FleetRadius.panel,
-        ),
-        child: Wrap(
-          children: [
-            for (final (label, value) in metrics)
-              SizedBox(
-                width: bounds.maxWidth / columns,
-                child: Padding(
-                  padding: const EdgeInsets.all(FleetSpace.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(value, style: text.titleLarge),
-                      Text(
-                        label,
-                        style: text.labelMedium?.copyWith(
-                          color: FleetColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) => FleetMetricSlab(metrics: metrics);
 }
 
 FleetStatus _badge(InventoryRecord row) => FleetStatus(
@@ -409,35 +386,41 @@ class _InventoryListRow extends StatelessWidget {
     final detail = isFleet
         ? '${row.text('license_plate')} · ${quantityText(row.number('max_payload_kg'))} kg'
         : '${row.text('destination')} · ${row.number('quantity')} unit';
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: FleetSpace.sm,
-        vertical: FleetSpace.xs,
+    return FleetBentoTile(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: FleetSpace.md,
+          vertical: FleetSpace.xs,
+        ),
+        leading: CatalogThumbnail(
+          assetPath: isFleet
+              ? vehicleCatalogAsset(row.category)
+              : cargoCatalogAsset(row.category),
+          fallbackIcon: isFleet
+              ? Icons.local_shipping_outlined
+              : Icons.inventory_2_outlined,
+          width: 66,
+          height: 50,
+        ),
+        title: Text(
+          row.name,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${row.code} · ${row.kind.categories[row.category] ?? row.category}',
+            ),
+            Text(detail),
+            const SizedBox(height: FleetSpace.xs),
+            _badge(row),
+          ],
+        ),
+        trailing: const Icon(Icons.chevron_right, color: FleetColors.muted),
+        onTap: onTap,
       ),
-      leading: CatalogThumbnail(
-        assetPath: isFleet
-            ? vehicleCatalogAsset(row.category)
-            : cargoCatalogAsset(row.category),
-        fallbackIcon: isFleet
-            ? Icons.local_shipping_outlined
-            : Icons.inventory_2_outlined,
-        width: 56,
-        height: 44,
-      ),
-      title: Text(row.name),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${row.code} · ${row.kind.categories[row.category] ?? row.category}',
-          ),
-          Text(detail),
-          const SizedBox(height: FleetSpace.xs),
-          _badge(row),
-        ],
-      ),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
     );
   }
 }
@@ -500,7 +483,7 @@ class _RecordDetail extends ConsumerWidget {
       ],
     ];
     return AlertDialog(
-      constraints: const BoxConstraints(maxWidth: 540),
+      constraints: const BoxConstraints(maxWidth: 560),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       scrollable: true,
       title: Text(row.name),
@@ -516,7 +499,7 @@ class _RecordDetail extends ConsumerWidget {
                     ? vehicleCatalogAsset(row.category)
                     : cargoCatalogAsset(row.category),
                 width: double.infinity,
-                height: 168,
+                height: 176,
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -525,23 +508,34 @@ class _RecordDetail extends ConsumerWidget {
             const SizedBox(height: FleetSpace.md),
             _badge(row),
             const SizedBox(height: FleetSpace.md),
-            for (final (label, value) in facts)
-              Padding(
-                padding: const EdgeInsets.only(bottom: FleetSpace.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(color: FleetColors.muted),
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                for (final (label, value) in facts)
+                  SizedBox(
+                    width: 210,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: FleetColors.muted),
+                        ),
+                        Text(
+                          value,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(value),
-                  ],
-                ),
-              ),
+                  ),
+              ],
+            ),
             if (!fleet) ...[
-              const Divider(height: FleetSpace.xl),
+              const SizedBox(height: FleetSpace.lg),
               _CargoQrSection(cargoCode: row.code),
             ],
           ],
@@ -584,10 +578,9 @@ class _CargoQrSection extends StatelessWidget {
     final payload = cargoQrPayload(cargoCode);
     final text = Theme.of(context).textTheme;
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: FleetColors.background,
         borderRadius: FleetRadius.panel,
-        border: Border.all(color: FleetColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(FleetSpace.md),

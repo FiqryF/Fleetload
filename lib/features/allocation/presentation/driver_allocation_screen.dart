@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router/role_routes.dart';
 import '../../../app/theme/fleet_theme.dart';
+import '../../../core/widgets/asset_catalog.dart';
+import '../../../core/widgets/bento_ui.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/profile.dart';
 import '../../inventory/inventory_data.dart';
@@ -120,6 +122,7 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
           decoration: const BoxDecoration(
             color: FleetColors.ink,
             borderRadius: FleetRadius.hero,
+            boxShadow: FleetShadows.bento,
           ),
           child: Padding(
             padding: const EdgeInsets.all(FleetSpace.xl),
@@ -128,10 +131,32 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
               children: [
                 Row(
                   children: [
+                    CatalogThumbnail(
+                      assetPath: vehicleCatalogAsset(
+                        (snap['vehicle_type'] as String?) ?? 'box_truck',
+                      ),
+                      fallbackIcon: Icons.local_shipping_outlined,
+                      width: 68,
+                      height: 48,
+                    ),
+                    const SizedBox(width: FleetSpace.md),
                     Expanded(
-                      child: Text(
-                        allocation.allocationCode ?? 'ALOKASI AKTIF',
-                        style: text.labelMedium?.copyWith(color: FleetColors.warm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            allocation.allocationCode ?? 'ALOKASI AKTIF',
+                            style: text.labelMedium?.copyWith(
+                              color: FleetColors.warm,
+                            ),
+                          ),
+                          Text(
+                            vehicleName,
+                            style: text.headlineSmall?.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const FleetStatus(
@@ -142,11 +167,6 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
                 ),
                 const SizedBox(height: FleetSpace.sm),
                 Text(
-                  vehicleName,
-                  style: text.headlineSmall?.copyWith(color: Colors.white),
-                ),
-                const SizedBox(height: FleetSpace.xs),
-                Text(
                   '$plate · ${comp.lengthCm}×${comp.widthCm}×${comp.heightCm} cm · maks ${quantityText(allocation.maxPayloadKg)} kg',
                   style: text.bodyMedium?.copyWith(color: FleetColors.warm),
                 ),
@@ -154,18 +174,23 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
                 Wrap(
                   spacing: FleetSpace.xl,
                   runSpacing: FleetSpace.md,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    FleetRingGauge(
+                      percent: allocation.volumeUtilizationPercent.toDouble(),
+                      label: 'Volume',
+                      color: FleetColors.red,
+                      dark: true,
+                    ),
+                    FleetRingGauge(
+                      percent: allocation.weightUtilizationPercent.toDouble(),
+                      label: 'Berat',
+                      color: FleetColors.green,
+                      dark: true,
+                    ),
                     _HeroStat(
                       value: '${allocation.totalAllocatedQuantity} unit',
                       label: 'Total muatan',
-                    ),
-                    _HeroStat(
-                      value: '${quantityText(allocation.volumeUtilizationPercent)}%',
-                      label: 'Utilisasi volume',
-                    ),
-                    _HeroStat(
-                      value: '${quantityText(allocation.weightUtilizationPercent)}%',
-                      label: 'Utilisasi berat',
                     ),
                   ],
                 ),

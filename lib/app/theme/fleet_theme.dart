@@ -9,10 +9,11 @@ abstract final class FleetColors {
   static const surface = Color(0xFFFFFFFF);
   static const alternate = Color(0xFFEDEBE7);
   static const ink = Color(0xFF1C1C1C);
-  static const muted = Color(0xFF62625E);
+  static const inkSoft = Color(0xFF2B2B29);
+  static const muted = Color(0xFF5A5A55);
   static const border = Color(0xFFE5E3DF);
-  static const green = Color(0xFF43845B);
-  static const amber = Color(0xFFD59A37);
+  static const green = Color(0xFF3A764F);
+  static const amber = Color(0xFFB57C18);
   static const error = Color(0xFFC33E35);
 }
 
@@ -24,18 +25,58 @@ abstract final class FleetSpace {
   static const xl = 24.0;
   static const xxl = 32.0;
   static const section = 40.0;
-  static const maxContent = 1152.0;
+  static const maxContent = 1240.0;
   static const desktop = 768.0;
+  static const wideDesktop = 1040.0;
 }
 
 abstract final class FleetRadius {
-  static const control = BorderRadius.all(Radius.circular(10));
-  static const panel = BorderRadius.all(Radius.circular(14));
-  static const hero = BorderRadius.all(Radius.circular(24));
+  static const control = BorderRadius.all(Radius.circular(12));
+  static const panel = BorderRadius.all(Radius.circular(20));
+  static const hero = BorderRadius.all(Radius.circular(26));
+  static const pill = BorderRadius.all(Radius.circular(999));
+}
+
+abstract final class FleetShadows {
+  static const bento = <BoxShadow>[
+    BoxShadow(
+      color: Color(0x0F1C1C1C),
+      blurRadius: 22,
+      offset: Offset(0, 6),
+    ),
+    BoxShadow(
+      color: Color(0x061C1C1C),
+      blurRadius: 4,
+      offset: Offset(0, 1),
+    ),
+  ];
+
+  static const floatingDock = <BoxShadow>[
+    BoxShadow(
+      color: Color(0x2E1C1C1C),
+      blurRadius: 28,
+      offset: Offset(0, 10),
+    ),
+    BoxShadow(
+      color: Color(0x141C1C1C),
+      blurRadius: 6,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  static const sheet = <BoxShadow>[
+    BoxShadow(
+      color: Color(0x1F1C1C1C),
+      blurRadius: 28,
+      offset: Offset(0, -6),
+    ),
+  ];
 }
 
 abstract final class FleetMotion {
   static const standard = Duration(milliseconds: 180);
+  static const medium = Duration(milliseconds: 260);
+  static const curve = Curves.easeOutCubic;
 }
 
 abstract final class FleetElevation {
@@ -46,10 +87,10 @@ ThemeData fleetTheme() {
   const controlShape = RoundedRectangleBorder(
     borderRadius: FleetRadius.control,
   );
-  const panelShape = RoundedRectangleBorder(borderRadius: FleetRadius.panel);
+  const heroShape = RoundedRectangleBorder(borderRadius: FleetRadius.hero);
   const fieldBorder = OutlineInputBorder(
     borderRadius: FleetRadius.control,
-    borderSide: BorderSide(color: Color(0xFFA5A5A0)),
+    borderSide: BorderSide(color: Color(0xFFCFCBC3)),
   );
   const focusBorder = OutlineInputBorder(
     borderRadius: FleetRadius.control,
@@ -75,42 +116,48 @@ ThemeData fleetTheme() {
     scaffoldBackgroundColor: FleetColors.background,
     fontFamily: 'Inter',
     dividerColor: FleetColors.border,
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: FleetColors.red,
+      selectionColor: FleetColors.redWash,
+      selectionHandleColor: FleetColors.red,
+    ),
     textTheme: TextTheme(
       displayMedium: heading.copyWith(
-        fontSize: 58,
-        height: 1.01,
-        letterSpacing: -3.2,
+        fontSize: 52,
+        height: 1.04,
+        letterSpacing: -1.8,
       ),
       headlineLarge: heading.copyWith(
-        fontSize: 38,
-        height: 1.08,
-        letterSpacing: -1.7,
-      ),
-      headlineMedium: heading.copyWith(
-        fontSize: 30,
-        height: 1.12,
+        fontSize: 36,
+        height: 1.1,
         letterSpacing: -1.1,
       ),
+      headlineMedium: heading.copyWith(
+        fontSize: 28,
+        height: 1.14,
+        letterSpacing: -0.8,
+      ),
       headlineSmall: heading.copyWith(
-        fontSize: 25,
+        fontSize: 23,
         height: 1.2,
-        letterSpacing: -.75,
+        letterSpacing: -0.5,
       ),
       titleLarge: heading.copyWith(
-        fontSize: 21,
+        fontSize: 19,
         height: 1.24,
-        letterSpacing: -.45,
+        letterSpacing: -0.3,
       ),
       titleMedium: label.copyWith(fontSize: 15, height: 1.3),
-      bodyLarge: const TextStyle(fontSize: 15, height: 1.45),
-      bodyMedium: const TextStyle(fontSize: 14, height: 1.42),
-      bodySmall: const TextStyle(fontSize: 12, height: 1.35),
+      titleSmall: label.copyWith(fontSize: 14, height: 1.3),
+      bodyLarge: const TextStyle(fontSize: 15, height: 1.48),
+      bodyMedium: const TextStyle(fontSize: 14, height: 1.45),
+      bodySmall: const TextStyle(fontSize: 12, height: 1.38),
       labelLarge: label.copyWith(fontSize: 14),
       labelMedium: label.copyWith(fontSize: 12),
       labelSmall: label.copyWith(fontSize: 11),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: FleetColors.surface,
+      backgroundColor: FleetColors.background,
       foregroundColor: FleetColors.ink,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -120,6 +167,9 @@ ThemeData fleetTheme() {
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 48),
         shape: controlShape,
+        backgroundColor: FleetColors.red,
+        foregroundColor: Colors.white,
+        textStyle: label.copyWith(fontSize: 14, fontFamily: 'Inter'),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -127,39 +177,62 @@ ThemeData fleetTheme() {
         minimumSize: const Size(44, 44),
         shape: controlShape,
         foregroundColor: FleetColors.ink,
-        side: const BorderSide(color: FleetColors.border),
+        backgroundColor: FleetColors.surface,
+        side: const BorderSide(color: Color(0xFFD5D1C9)),
+        textStyle: label.copyWith(fontSize: 14, fontFamily: 'Inter'),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(44, 44),
         shape: controlShape,
+        foregroundColor: FleetColors.redDark,
+        textStyle: label.copyWith(fontSize: 14, fontFamily: 'Inter'),
       ),
     ),
     dialogTheme: const DialogThemeData(
       elevation: FleetElevation.overlay,
       backgroundColor: FleetColors.surface,
       surfaceTintColor: Colors.transparent,
-      shape: panelShape,
+      shape: heroShape,
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: FleetColors.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       showDragHandle: true,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: FleetColors.ink,
+      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+      shape: controlShape,
     ),
     inputDecorationTheme: const InputDecorationTheme(
       filled: true,
       fillColor: FleetColors.surface,
       contentPadding: EdgeInsets.symmetric(
         horizontal: FleetSpace.lg,
-        vertical: FleetSpace.lg,
+        vertical: 14,
       ),
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: focusBorder,
+      floatingLabelStyle: TextStyle(
+        color: FleetColors.redDark,
+        fontWeight: FontWeight.w600,
+      ),
+      hintStyle: TextStyle(color: FleetColors.muted),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? FleetColors.red
+            : Colors.transparent,
+      ),
     ),
   );
 }

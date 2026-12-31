@@ -28,6 +28,13 @@ const Map<String, String> _environmentWebpMap = {
   'truck_and_warehouse': 'assets/images/3d/environments/truck_and_warehouse.webp',
 };
 
+const Map<String, String> _editorialPhotoMap = {
+  'dispatch_hub': 'assets/images/photos/dispatch_hub.jpg',
+  'warehouse_dock': 'assets/images/photos/warehouse_dock.jpg',
+  'freight_highway': 'assets/images/photos/freight_highway.jpg',
+  'qr_warehouse_scan': 'assets/images/photos/qr_warehouse_scan.jpg',
+};
+
 String vehicleCatalogAsset(String vehicleType) =>
     _vehicleWebpMap[vehicleType] ?? _vehicleWebpMap['box_truck']!;
 
@@ -36,6 +43,14 @@ String cargoCatalogAsset(String category) =>
 
 String environmentAsset(String name) =>
     _environmentWebpMap[name] ?? _environmentWebpMap['warehouse']!;
+
+String editorialPhotoAsset(String name) =>
+    _editorialPhotoMap[name] ?? 'assets/images/dispatch-night.jpg';
+
+String editorialFallbackAsset(String name) => switch (name) {
+  'warehouse_dock' || 'qr_warehouse_scan' => 'assets/images/logistics-yard.jpg',
+  _ => 'assets/images/dispatch-night.jpg',
+};
 
 class CatalogThumbnail extends StatelessWidget {
   const CatalogThumbnail({

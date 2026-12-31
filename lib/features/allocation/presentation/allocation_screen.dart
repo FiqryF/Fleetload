@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router/role_routes.dart';
 import '../../../app/theme/fleet_theme.dart';
 import '../../../core/widgets/asset_catalog.dart';
+import '../../../core/widgets/bento_ui.dart';
 import '../../../core/widgets/operations_ui.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/profile.dart';
@@ -352,16 +353,15 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
           spacing: FleetSpace.sm,
           runSpacing: FleetSpace.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            ChoiceChip(
-              label: const Text('Alokasi Baru'),
-              selected: _modeIndex == 0,
-              onSelected: (_) => setState(() => _modeIndex = 0),
-            ),
-            ChoiceChip(
-              label: const Text('Riwayat Alokasi'),
-              selected: _modeIndex == 1,
-              onSelected: (_) => setState(() => _modeIndex = 1),
+            FleetSegmentedControl<int>(
+              selected: _modeIndex,
+              onChanged: (idx) => setState(() => _modeIndex = idx),
+              options: const [
+                (value: 0, label: 'Alokasi Baru', icon: Icons.add_box_outlined),
+                (value: 1, label: 'Riwayat Alokasi', icon: Icons.history),
+              ],
             ),
             TextButton.icon(
               onPressed: () =>
@@ -730,10 +730,10 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
               ('confirmed', 'Terkonfirmasi'),
               ('cancelled', 'Dibatalkan'),
             ])
-              FilterChip(
-                label: Text(label),
+              FleetFilterPill(
+                label: label,
                 selected: _historyFilter == value,
-                onSelected: (_) => setState(() => _historyFilter = value),
+                onTap: () => setState(() => _historyFilter = value),
               ),
           ],
         ),
@@ -811,28 +811,11 @@ class _StepHeader extends StatelessWidget {
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(step, style: text.titleLarge?.copyWith(color: FleetColors.red)),
-        const SizedBox(width: FleetSpace.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: text.titleLarge),
-              Text(
-                subtitle,
-                style: text.bodySmall?.copyWith(color: FleetColors.muted),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => FleetSectionHeader(
+    step: step,
+    title: title,
+    subtitle: subtitle,
+  );
 }
 
 class _FleetChoiceTile extends StatelessWidget {
@@ -1060,6 +1043,7 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
           decoration: const BoxDecoration(
             color: FleetColors.ink,
             borderRadius: FleetRadius.hero,
+            boxShadow: FleetShadows.bento,
           ),
           child: Padding(
             padding: const EdgeInsets.all(FleetSpace.xl),
@@ -1098,7 +1082,22 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                 Wrap(
                   spacing: FleetSpace.xl,
                   runSpacing: FleetSpace.md,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    FleetRingGauge(
+                      percent: result.volumeUtilizationPercent.toDouble(),
+                      label:
+                          'Volume (${quantityText(result.totalAllocatedVolumeM3, decimals: 3)} m³)',
+                      color: FleetColors.red,
+                      dark: true,
+                    ),
+                    FleetRingGauge(
+                      percent: result.weightUtilizationPercent.toDouble(),
+                      label:
+                          'Berat (${quantityText(result.totalAllocatedWeightKg)} kg)',
+                      color: FleetColors.green,
+                      dark: true,
+                    ),
                     _SummaryMetric(
                       value:
                           '${result.totalAllocatedQuantity} / ${result.totalSelectedQuantity}',
@@ -1107,18 +1106,6 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                     _SummaryMetric(
                       value: '${result.totalUnallocatedQuantity}',
                       label: 'Tidak teralokasi',
-                    ),
-                    _SummaryMetric(
-                      value:
-                          '${quantityText(result.volumeUtilizationPercent)}%',
-                      label:
-                          'Volume (${quantityText(result.totalAllocatedVolumeM3, decimals: 3)} m³)',
-                    ),
-                    _SummaryMetric(
-                      value:
-                          '${quantityText(result.weightUtilizationPercent)}%',
-                      label:
-                          'Berat (${quantityText(result.totalAllocatedWeightKg)} / ${quantityText(result.maxPayloadKg)} kg)',
                     ),
                   ],
                 ),

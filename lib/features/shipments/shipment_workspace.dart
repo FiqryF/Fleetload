@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
+import '../../core/widgets/bento_ui.dart';
 import '../../core/widgets/ui.dart';
 import '../allocation/data/allocation_repository.dart';
 import '../allocation/domain/allocation_models.dart';
@@ -27,10 +29,12 @@ class ShipmentWorkspace extends ConsumerStatefulWidget {
     required this.accountId,
     required this.role,
     required this.mode,
+    this.fullBleed = false,
   });
   final String accountId;
   final UserRole role;
   final ShipmentWorkspaceMode mode;
+  final bool fullBleed;
 
   @override
   ConsumerState<ShipmentWorkspace> createState() => _ShipmentWorkspaceState();
@@ -161,6 +165,19 @@ class _ShipmentWorkspaceState extends ConsumerState<ShipmentWorkspace> {
           if (mounted && active) unawaited(_refreshLocations(rows));
         });
       }
+    }
+    if (widget.fullBleed && (_mapMode || widget.mode == ShipmentWorkspaceMode.tasks)) {
+      return records.when(
+        loading: () => const Center(child: BusyIndicator()),
+        error: (error, _) => Padding(
+          padding: const EdgeInsets.all(FleetSpace.lg),
+          child: _ShipmentNotice(text: shipmentError(error), onRetry: _refresh),
+        ),
+        data: (data) => _fullBleedTracking(
+          data.take(shipmentPageSize).toList(),
+          active,
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -368,6 +385,158 @@ class _ShipmentWorkspaceState extends ConsumerState<ShipmentWorkspace> {
     ),
   );
 
+  Widget _fullBleedTracking(List<Shipment> rows, bool active) {
+    final selected =
+        rows.where((s) => s.id == _selectedId).firstOrNull ?? rows.firstOrNull;
+    final locations = rows
+        .map((s) => _locations[s.id])
+        .whereType<ShipmentLocation>()
+        .toList();
+    final selectedLocation = _locations[selected?.id];
+    final mapCaption = selected == null
+        ? 'Belum ada pengiriman aktif'
+        : selectedLocation == null
+        ? 'Lokasi kendaraan belum tersedia'
+        : selectedLocation.isStale(DateTime.now())
+        ? 'Posisi terakhir, tidak terkini'
+        : 'Posisi GPS terkini';
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: selected == null
+              ? ShipmentMap(active: active, caption: mapCaption)
+              : _RoutePanel(
+                  key: ValueKey(selected.id),
+                  shipment: selected,
+                  locations: locations,
+                  height: double.infinity,
+                  active: active,
+                  caption: mapCaption,
+                  onVehicleTap: (id) => setState(() => _selectedId = id),
+                ),
+        ),
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 68,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ClipRRect(
+              borderRadius: FleetRadius.pill,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    borderRadius: FleetRadius.pill,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: selected != null
+                                ? FleetColors.green
+                                : FleetColors.muted,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${rows.length} pengiriman aktif',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: FleetColors.ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        DraggableScrollableSheet(
+          initialChildSize: 0.34,
+          minChildSize: 0.2,
+          maxChildSize: 0.84,
+          snap: true,
+          snapSizes: const [0.2, 0.44, 0.84],
+          builder: (context, scrollController) => DecoratedBox(
+            decoration: const BoxDecoration(
+              color: FleetColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: FleetShadows.sheet,
+            ),
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFD5D1C9),
+                      borderRadius: FleetRadius.pill,
+                    ),
+                  ),
+                ),
+                Text(
+                  widget.mode == ShipmentWorkspaceMode.tasks
+                      ? 'Tugas pengiriman aktif'
+                      : 'Armada dalam distribusi',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: FleetSpace.sm),
+                if (rows.isEmpty)
+                  const EmptyPanel(
+                    icon: Icons.local_shipping_outlined,
+                    title: 'Belum ada pengiriman aktif',
+                    description: 'Pengiriman yang ditugaskan akan tampil di sini.',
+                  )
+                else ...[
+                  for (final shipment in rows) ...[
+                    _ShipmentRow(
+                      shipment: shipment,
+                      selected: shipment.id == selected?.id,
+                      location: _locations[shipment.id],
+                      onTap: () => setState(() => _selectedId = shipment.id),
+                    ),
+                    const SizedBox(height: FleetSpace.xs),
+                  ],
+                  if (selected != null) ...[
+                    const SizedBox(height: FleetSpace.sm),
+                    FilledButton.icon(
+                      onPressed: () => _open(selected),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: Text('Detail ${selected.code}'),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _tracking(List<Shipment> rows, bool active) {
     final selected =
         rows.where((s) => s.id == _selectedId).firstOrNull ?? rows.firstOrNull;
@@ -509,6 +678,7 @@ class _AdminOverview extends ConsumerWidget {
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             FilledButton.icon(
               onPressed: onCreate,
@@ -524,35 +694,12 @@ class _AdminOverview extends ConsumerWidget {
         ),
         if (!map) ...[
           const SizedBox(height: 14),
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: FleetColors.ink,
-              borderRadius: FleetRadius.panel,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 22,
-                runSpacing: 12,
-                children: [
-                  for (final (label, value) in statuses)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          value?.toString() ?? '—',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(color: Colors.white),
-                        ),
-                        Text(
-                          label,
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
+          FleetMetricSlab(
+            dark: true,
+            metrics: [
+              for (final (label, value) in statuses)
+                (label, value?.toString() ?? '-'),
+            ],
           ),
         ],
       ],
@@ -573,26 +720,39 @@ class _ShipmentRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      ListTile(
-        selected: selected,
-        selectedTileColor: FleetColors.redWash,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        leading: const Icon(
-          Icons.local_shipping_outlined,
-          color: FleetColors.redDark,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: FleetSpace.sm),
+    child: FleetBentoTile(
+      color: selected ? FleetColors.redWash : FleetColors.surface,
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected ? FleetColors.red : FleetColors.redWash,
+            borderRadius: FleetRadius.control,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Icon(
+              Icons.local_shipping_outlined,
+              color: selected ? Colors.white : FleetColors.redDark,
+              size: 20,
+            ),
+          ),
         ),
-        title: Text('${shipment.code} · ${shipment.destination.name}'),
+        title: Text(
+          '${shipment.code} · ${shipment.destination.name}',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
         subtitle: Text(
           '${shipment.plate} · ${shipment.driver}\n${shipment.status.label} · ${location == null ? shipmentDate(shipment.scheduled) : "${location!.isStale(DateTime.now()) ? 'Posisi terakhir' : 'GPS'} ${shipmentDate(location!.recordedAt)}"}',
         ),
         isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const Icon(Icons.chevron_right, color: FleetColors.muted),
         onTap: onTap,
       ),
-      const Divider(height: 1),
-    ],
+    ),
   );
 }
 

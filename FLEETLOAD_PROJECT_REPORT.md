@@ -1110,3 +1110,514 @@ Untuk menerapkan migrasi di lingkungan Supabase lain, buka **SQL Editor → New 
 - Phase 2.7 memuat audit konfigurasi Auth publik, riwayat migrasi live, tes balapan dua koneksi, uji kamera fisik QR, uji GPS Web/Android fisik dan Realtime tiga sesi, penyelesaian uji browser end-to-end, serta pembatasan origin pesan iframe viewer yang sudah dicatat sebelumnya.
 - Phase 2.8 perlu mengukur biaya pembaruan marker saat armada bertambah, penggunaan GPS dan jaringan pada perangkat, anggaran tile, serta retensi histori GPS sebelum jumlah data bertambah.
 - Phase 2.6 dapat memakai model pengiriman dan agregat yang sudah terverifikasi di Supabase. Kesiapan operasional lintas modul tetap **PARTIAL** sampai alur aplikasi dan pelacakan aktual diuji. Phase 2.6 belum dimulai.
+
+## Phase 2.6 — Dashboard dan Laporan
+
+### Audit baseline dan integrasi
+
+- Baseline Flutter Web berjalan di `http://127.0.0.1:8626` setelah dependensi peta/GPS dari Phase 2.5 dipulihkan dari konfigurasi proyek. Tiga dashboard baseline direkam melalui sesi fixture Chrome. Dashboard lama merangkum katalog di klien dan rute Laporan belum memiliki workspace. Tema, logo, artwork dan navigasi FleetLoad dipakai kembali.
+- Supabase FleetLoad sudah memiliki tabel unit, riwayat scan, alokasi dan pengiriman. Migrasi `20261231120000_dashboard_reporting.sql` menambah dua RPC baca dan dua indeks tanggal. Supabase menerima migrasi. Uji remote rollback mengembalikan `PH26_REPORTING_ROLLBACK_OK` dan memastikan anon tidak dapat menjalankan kedua RPC. Pembacaan data eksisting melalui konteks Admin aktif mengembalikan 5 armada pada dashboard dan laporan: 4 tersedia, 1 perawatan, tanpa pengiriman tercatat saat pengujian.
+- Dashboard memakai satu request per akun dan RLS caller melalui SECURITY INVOKER. Laporan terbatas untuk Admin aktif. Gudang melihat antrean yang memenuhi status fisik dan kondisi armada. Pengemudi hanya melihat kiriman sendiri dan waktu koordinat terakhir untuk kirimannya. Dashboard tidak memuat peta, model 3D, atau subscribe ke GPS secara otomatis.
+- File utama meliputi `lib/features/dashboard/operational_dashboard.dart`, integrasi tiga beranda dan rute Admin, `lib/features/reporting/`, migrasi dan suite SQL, serta regresi Flutter. Bukti visual berada di `.dart_tool/fleetload-verification/phase26/`.
+
+### Definisi metrik dan filter
+
+| Metrik | Definisi |
+| --- | --- |
+| Armada | Kendaraan dikelompokkan menurut status operasional bila aktif. Armada nonaktif memiliki kelompok tersendiri. |
+| Muatan | Jumlah record dan jumlah unit hasil penjumlahan kuantitas katalog dilaporkan terpisah. Unit menunggu = kuantitas dikurangi penempatan teralokasi, dimuat, dan dibongkar pada alokasi relevan. Unit yang sudah dibongkar tetap dihitung dari alokasi terpenuhi setelah reservasi dilepas. Berat dan volume katalog memakai kolom total yang dihitung database. |
+| Alokasi | Draf, konfirmasi dan batal mengikuti status data. Utilisasi aktif hanya memakai satu alokasi terkonfirmasi per kendaraan. Berat dan volume masing-masing memakai rasio tertimbang dari total aktual terhadap jumlah kapasitas snapshot. Penyebut nol atau tidak tersedia ditampilkan sebagai data kosong. Laporan alokasi dapat mencakup perjalanan historis yang terpenuhi dengan pembobotan per alokasi. |
+| Pengiriman | Status mengikuti lifecycle Phase 2.5. Aktif mencakup semua status kecuali selesai dan batal. Grafik dashboard memakai jadwal keberangkatan tujuh tanggal kalender terakhir dalam WIB. |
+| QR | Progres dihitung dari unit pada alokasi aktif. Sudah dimuat mencakup unit yang kemudian dibongkar. Menunggu bongkar dihitung untuk operasi yang siap atau sedang bongkar. Jumlah scan diterima/ditolak berasal dari audit, terpisah dari progres unit. |
+| Filter | Armada, muatan dan alokasi memakai tanggal dibuat. Pengiriman memakai jadwal keberangkatan. Rentang WIB memasukkan awal hari pertama dan mengecualikan awal hari setelah tanggal akhir. Default semua tanggal. Search merupakan substring tanpa wildcard. |
+| Ringkasan dan ekspor | Ringkasan memakai semua hasil yang lolos filter. Tabel mengambil 25 per halaman. CSV UTF-8 dan PDF A4 lanskap mengambil hingga 1.000 hasil terbaru. CSV mengutip nilai, menggandakan tanda kutip, dan mengawali teks yang bisa dievaluasi spreadsheet dengan apostrof. Kedua format memakai kolom yang sama dan tidak menyertakan lokasi mentah, token QR, atau kredensial. |
+
+### Kriteria penerimaan
+
+| Kriteria | Status | Bukti |
+| --- | --- | --- |
+| AC-01–03 | PASS | Server Web lokal dan tiga tangkapan dashboard baseline dari fixture. |
+| AC-04–12 | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. |
+| AC-13–20 | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. |
+| AC-21–28 | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. |
+| AC-29–31 | PASS | Tes UTF-8 dan formula CSV, PDF multi-halaman serta pratinjau. |
+| AC-32 | PASS | Chrome mengunduh CSV dan membuat PDF lewat tombol workspace. Isi CSV dan header PDF diperiksa. |
+| AC-33 | PASS | Pada emulator API 36, APK fixture menyimpan CSV dan PDF ke Downloads. Isi CSV dan header PDF diverifikasi dari berkas yang disalin kembali. APK rilis dipasang ulang dan berjalan setelah pengujian. |
+| AC-34–39 | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. |
+| AC-40–42 | PASS | Tiga dashboard dan laporan dirender di lebar 390 dan 1440 px dengan tema FleetLoad pada fixture Chrome. |
+| AC-43–45 | PASS | Flutter analyze bersih, 69 tes Flutter dan 6 tes Three.js lulus. RPC dieksekusi terhadap data nyata lewat Supabase dan dashboard Gudang di emulator. |
+| AC-46–48 | PASS | Rilis Web dan Android berhasil dibangun. Tangkapan tiga dashboard dan laporan tersedia dari Chrome, serta dashboard Gudang dengan sesi aktual dari APK rilis Android. |
+| AC-49–50 | PASS | Catatan teknis dan verifikasi ditambahkan pada laporan kumulatif. |
+
+### Status dan tindak lanjut
+
+Riwayat migration ledger fase lama, audit konfigurasi Auth publik, origin iframe viewer, kamera fisik, GPS dan Realtime lintas perangkat tetap tercatat untuk Phase 2.7. Phase 2.8 dapat mengukur kueri agregasi pada data lebih besar, waktu ekspor PDF batas 1.000 baris dan dampak memori pada Android. Dashboard Gudang aktual terverifikasi di APK rilis dengan 169 unit menunggu alokasi dan 4 kendaraan tersedia. Setelah pengguna masuk sebagai Admin di Brave, laporan Armada pada Web rilis menampilkan 5 kendaraan, terdiri dari 4 tersedia dan 1 perawatan. Angka sesuai dengan pembacaan SQL live. Phase 2.7 dan 2.8 belum dimulai.
+
+**Status akhir Phase 2.6: verifikasi dashboard dan laporan selesai sesuai cakupan uji.** Dashboard tiga peran, laporan dan agregasi sudah tersedia. Server rilis di `http://127.0.0.1:8627` berhasil menampilkan login. Baseline awal digunakan pada port 8626. Phase 2.7 siap menerima temuan integrasi dan perangkat yang tersisa setelah persetujuan pengguna.
+
+Bukti verifikasi di `.dart_tool/fleetload-verification/phase26/` mencakup `before-admin.png`, `before-warehouse.png`, `before-driver.png`, pasangan `after-*.png` pada desktop dan mobile, `report-desktop.png`, `report-mobile.png`, `web-printed-report.pdf`, `web-filtered-report.csv`, `android-filtered-report.csv`, `android-print.png`, `android-release.png` PDF yang disimpan dari Android `android-saved-report.pdf`, dan PDF contoh multipage `report-preview.pdf`.
+
+## Phase 2.7 — Audit integrasi dan utang teknis
+
+### Baseline dan koreksi
+
+Web rilis yang sudah berjalan di `http://127.0.0.1:8627/` mengembalikan HTTP 200 dan form login dirender di Chrome sebelum perubahan. Workspace memuat perubahan Phase 2.6 yang belum dikomit. Audit mempertahankan perubahan tersebut dan menggunakan konfigurasi aplikasi yang sudah ada. Git mengabaikan `.env` dan `.env.demo.local`. Audit Auth hanya membaca status pengaturan, tanpa menampilkan nilai kredensial.
+
+Bridge viewer Web sekarang mengikat pesan ke `contentWindow` iframe yang tepat dan memeriksa opaque origin, versi protokol, daftar jenis pesan, ukuran JSON 16 KiB, serta tipe nilai sebelum meneruskan event ke UI. Permintaan GLB dibatasi ke manifest produksi. Viewer membatasi perintah ke parent dan origin URL aplikasi, serta menargetkan origin aplikasi saat membalas. Sandbox tetap `allow-scripts`. Perubahan ada di `viewer_surface_web.dart`, `visualization/src/{main,protocol}.ts` dan bundel produksi. Transport WebView Android tetap memakai channel yang ada.
+
+### Supabase dan konsistensi data
+
+- Auth remote mengembalikan `disable_signup=false`, `anonymous_users=false` dan provider email aktif. Pengguna mengonfirmasi pendaftaran publik memang ingin tetap aktif. Akses modul operasional tetap mensyaratkan profil aktif yang berperan.
+- SQL Editor proyek FleetLoad menunjukkan RLS aktif pada 13 tabel yang diperiksa dari profil, armada dan muatan sampai GPS dan kiriman. Publikasi `supabase_realtime` memuat `shipments` dan `shipment_latest_locations`. Permintaan anonim aktual terhadap kedua RPC dashboard/laporan ditolak dengan HTTP 401 dan SQLSTATE `42501`.
+- Ledger remote mencatat profiles `20261229181728`, fleet/cargo `20261230053720`, fleet release `20261230054837`, shipment `20261231081514`, dan dashboard `20261231113707`. Versi lokal profiles `20261229000000` dan dashboard `20261231120000` berbeda. Migrasi alokasi `20261230070000`, QR `20261230080000` dan identitas unit `20261230140000` tidak memiliki entri tersendiri karena dahulu dijalankan melalui SQL Editor. Tabelnya ada dan dipakai oleh fase berikutnya. Pemeriksaan ini tidak menjalankan DDL ulang dan tidak mengubah ledger.
+- Dua koneksi PostgreSQL lokal menjalankan migrasi terbaru. Konfirmasi dua armada untuk satu unit membuat koneksi kedua menunggu lock, kemudian ditolak dengan `23514`. Database menyimpan tepat satu reservasi aktif sebanyak satu unit. Dua scan bersamaan untuk unit yang sama menghasilkan `LOADED` dan `DUPLICATE_LOAD` dengan tepat satu log diterima.
+- Enam suite SQL lokal memeriksa profil dan penolakan eskalasi, CRUD, penempatan/alokasi, QR fisik, siklus kiriman dan agregasi laporan. Uji shipment mencakup pembatalan, keberangkatan, otorisasi GPS, kedatangan, bongkar dan penyelesaian yang melepas reservasi. Alur ini berjalan sebagai transaksi fixture SQL, sehingga verifikasi lintas tiga sesi aplikasi live masih terpisah.
+
+### Register utang teknis
+
+| Prioritas | Modul | Status dan tindak lanjut |
+| --- | --- | --- |
+| P1 | Viewer Web, Phase 2.3.3 | Validasi identitas iframe, origin, ukuran dan tipe payload ditambahkan. Handshake dan GLB lulus pada Flutter Web di Chrome dengan backend fixture. |
+| P1 | Supabase, Phase 2.1–2.6 | Objek utama tersedia. Ledger berbeda dari penomoran lokal. Rekonsiliasi metadata masih terbuka dan perlu pembandingan definisi serta riwayat sebelum reparasi. |
+| P1 | Integrasi tiga peran, Phase 2.1–2.6 | SQL fixture lulus dari alokasi sampai selesai. Pengujian aplikasi satu pengiriman yang benar-benar berpindah di tiga sesi live belum dilakukan pada phase ini. |
+| P1 | Realtime pengiriman, Phase 2.5 | Publikasi live terdaftar. Pengiriman event dan isolasi subscriber lintas tiga sesi live masih terbuka. |
+| P2 | Auth, Phase 2.1 | Email terverifikasi aktif dan login anonim nonaktif. Signup aktif sesuai kebijakan yang disetujui pengguna. Login tiga peran live dalam satu putaran audit belum diulang. |
+| P2 | Security Advisor, Phase 2.2 | Pemeriksaan RLS dan RPC dilakukan. Status advisor `rls_auto_enable` dan perlindungan kata sandi bocor belum diperiksa ulang pada fase ini. |
+| P2 | Kamera, GPS dan ekspor, Phase 2.4–2.6 | Bukti sebelumnya mencakup QR kamera virtual, ekspor emulator dan simulasi tracker. Pengujian dengan kamera, GPS dan penyimpanan pada perangkat fisik masih terbuka. |
+| P3 | Baseline Phase 2.8 | Web JS utama 5.609.877 byte, viewer JS 726.279 byte dan APK 89.764.519 byte. Viewer Chrome mencatat 87, 167 dan 267 draw calls untuk masing-masing 10, 50 dan 100 unit pada fixture. Cold start Activity emulator rilis 2,284 detik (satu peluncuran). Pengukuran latensi dashboard, GPS, jaringan, memori dan ekspor 1.000 baris belum dilakukan. |
+
+### Kriteria penerimaan Phase 2.7
+
+| Kriteria | Status | Bukti |
+| --- | --- | --- |
+| AC-01–05 | PASS | Baseline browser, inventaris historis, register prioritas dan pembacaan status Auth aktual. |
+| AC-06 | PARTIAL | Regresi login tiga peran lulus dengan fixture. Login ketiga akun live belum diulang bersama. |
+| AC-07–10 | PASS | Kebijakan signup dicatat sesuai pilihan pengguna, login anonim nonaktif, kontrol peran dan pengabaian file env diperiksa. |
+| AC-11–13 | PARTIAL | Objek utama, katalog RLS, dan penolakan REST anonim terverifikasi. Rekonsiliasi ledger dan pembandingan definisi lengkap masih terbuka. |
+| AC-14–15 | PARTIAL | SQL dan widget CRUD/alokasi lulus. Pengulangan lengkap CRUD dan persistence melalui browser live belum dilakukan. |
+| AC-16–18 | PASS | Konfirmasi, reservasi dan race dua koneksi diuji pada skema PostgreSQL saat ini. |
+| AC-19 | PASS | Flutter Web membuka iframe produksi dan memuat GLB. Regresi Chrome juga memuat enam GLB, menguji empat kamera, cutaway, picking, loading/bongkar serta disposal. |
+| AC-20 | PARTIAL | Pembatasan sumber, origin, ukuran, schema dan jenis event diterapkan. Regresi handshake berhasil. Matriks penolakan browser lintas beberapa iframe masih terbuka. |
+| AC-21, AC-23–26, AC-28–29 | PASS | Regresi decoder, SQL verifikasi QR, QR duplikat, siklus shipment, GPS dan syarat kedatangan/penyelesaian. |
+| AC-22, AC-27, AC-33 | PARTIAL | Kamera virtual dan publikasi ada. Kamera fisik, Realtime tiga sesi, dan siklus distribusi aplikasi live belum tuntas. |
+| AC-30–32 | PASS | Bukti live dashboard dan laporan serta bukti ekspor Chrome/Android pada Phase 2.6. SQL dan uji dokumen berjalan lagi pada suite audit. |
+| AC-34–35 | PASS | Kontrol role, batas reservasi, status dan grant diverifikasi dengan suite SQL serta permintaan anonim live. |
+| AC-36–37 | PARTIAL | Login Web, iframe dengan fixture dan instal/peluncuran APK release berjalan. Belum seluruh modul diulang dengan akun live. |
+| AC-38 | BLOCKED | Tidak ada perangkat fisik yang terhubung untuk uji kamera/GPS saat verifikasi. |
+| AC-39–40 | PARTIAL | Satu perbaikan keamanan iframe diterapkan dan regresi lulus. Audit tidak menutup gate sebelum bukti live lintas modul lengkap. |
+| AC-41–45 | PASS | Flutter Analyze, 69 tes Flutter, 6 tes Three.js, 6 suite SQL, build Web dan APK berhasil. Register dan laporan kumulatif diperbarui. |
+
+**Status akhir Phase 2.7: PARTIAL.** Gate integrasi masih terbuka untuk siklus aplikasi live tiga peran, Realtime end-to-end, perangkat fisik dan rekonsiliasi ledger. Phase 2.8 belum dimulai.
+
+### Register kriteria historis
+
+Register memecah rentang ID menjadi satu baris per kriteria. Baris PASS yang mempertahankan bukti historis mengacu pada pengujian fase asal. Checkpoint UI 2.2.1 dan Phase 1 tidak memiliki daftar ID tersendiri di laporan kumulatif sehingga tidak masuk hitungan.
+
+Total **305** kriteria ber-ID. Sebelumnya **26** terbuka dalam tabel historis yang dipakai, **4** ditutup berdasarkan bukti lintas fase, dan **22** tetap terbuka.
+
+| Fase | ID | Modul / cakupan | Sebelumnya | Saat audit | Bukti terdahulu | Verifikasi / tindak lanjut |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2.1 | AC-2.1-01 | AC-2.1-01 | PASS | PASS | Audit selesai, scaffold Web dan Android dibuat dengan Flutter. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-02 | AC-2.1-02 | PASS | PASS | `flutter pub get` berhasil. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-03 | AC-2.1-03 | PASS | PASS | Build Web berjalan di Chrome, dengan pesan konfigurasi yang sesuai ketika klien belum diisi. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-04 | AC-2.1-04 | PASS | PASS | AVD Pixel 7 Android 16 API 36 terdeteksi di Flutter. APK standar terpasang dan berhasil cold start. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-05 | AC-2.1-05 | PASS | PASS | Endpoint Auth proyek Supabase merespons HTTP 200 menggunakan URL dan publishable key dari konfigurasi lokal. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-06 | AC-2.1-06 | PASS | PASS | Pengguna mengonfirmasi login Admin Logistik berhasil di Web dan Android menggunakan Supabase aktual. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-07 | AC-2.1-07 | PASS | PASS | Pengguna mengonfirmasi login Petugas Gudang berhasil di Web dan Android menggunakan Supabase aktual. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-08 | AC-2.1-08 | PASS | PASS | Pengguna mengonfirmasi login Pengemudi berhasil di Web dan Android menggunakan Supabase aktual. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-09 | AC-2.1-09 | PASS | PASS | Tes Flutter dan Chrome simulasi menampilkan pesan kredensial salah. Supabase aktual juga mengembalikan HTTP 400 dengan kode `invalid_credentials` pada tes API. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-10 | AC-2.1-10 | PASS | PASS | Tes akun nonaktif menolak rute operasional. RLS lokal juga menolak perubahan profil oleh akun nonaktif. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-11 | AC-2.1-11 | PASS | PASS | Guard dan Chrome simulasi mengarahkan tautan terlindungi ke login. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-12 | AC-2.1-12 | PASS | PASS | Tes guard dan widget untuk ketiga peran menolak rute lintas peran. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-13 | AC-2.1-13 | PASS | PASS | Tes PostgreSQL lokal menolak perubahan `role` dan `is_active`. Katalog Supabase aktual mengonfirmasi kedua kolom tidak dapat diubah oleh `authenticated`. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-14 | AC-2.1-14 | PASS | PASS | Tes Flutter dan penyegaran di Chrome dengan backend simulasi memulihkan sesi. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-15 | AC-2.1-15 | PASS | PASS | Tes Flutter dan Chrome simulasi memverifikasi logout serta penolakan akses berikutnya. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-16 | AC-2.1-16 | PASS | PASS | Tes widget memeriksa lima tab untuk setiap peran. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-17 | AC-2.1-17 | PASS | PASS | Tes widget menjalankan layout 390 dan 1.200 piksel logis. Chrome menjalankan login pada viewport desktop dan mobile. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-18 | AC-2.1-18 | PASS | PASS | Data cache dan antrian bertahan setelah Hive dibuka kembali pada tes Flutter. Preset kamera juga pulih di Chrome setelah aplikasi dimuat ulang. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-19 | AC-2.1-19 | PASS | PASS | Chrome merender viewer WebGL di iframe Flutter. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-20 | AC-2.1-20 | PASS | PASS | APK simulasi membuka viewer lokal pada WebView 133 di AVD Pixel 7. WebGL 2.0 merender truk dan kotak contoh. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-21 | AC-2.1-21 | PASS | PASS | Pengujian Chrome mengamati perubahan render untuk empat preset, rotasi, zoom, dan animasi. Pengujian Android memverifikasi pesan tombol dan perubahan render setelah rotasi dan simulasi zoom. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-22 | AC-2.1-22 | PASS | PASS | Flutter Analyze selesai tanpa temuan. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-23 | AC-2.1-23 | PASS | PASS | Sepuluh tes Flutter dan dua tes protokol viewer lulus. | Bukti historis pada baris ini. |
+| 2.1 | AC-2.1-24 | AC-2.1-24 | PASS | PASS | Laporan kumulatif mencatat hasil build Web dan Android, pengujian viewer, status koneksi Supabase, serta kriteria yang masih tertunda. | Bukti historis pada baris ini. |
+| 2.2 | AC-01 | AC-01, AC-02 | PASS | PASS | Dua migrasi terdaftar di Supabase. Tabel Armada dan Muatan terisi seed dan dapat dibaca sesuai peran. | Bukti historis pada baris ini. |
+| 2.2 | AC-02 | AC-01, AC-02 | PASS | PASS | Dua migrasi terdaftar di Supabase. Tabel Armada dan Muatan terisi seed dan dapat dibaca sesuai peran. | Bukti historis pada baris ini. |
+| 2.2 | AC-03 | AC-03, AC-04 | PASS | PASS | Constraints dan RLS diuji di PostgreSQL lokal dan proyek pengembangan. | Bukti historis pada baris ini. |
+| 2.2 | AC-04 | AC-03, AC-04 | PASS | PASS | Constraints dan RLS diuji di PostgreSQL lokal dan proyek pengembangan. | Bukti historis pada baris ini. |
+| 2.2 | AC-05 | AC-05, AC-06, AC-07, AC-08 | PASS | PASS | Tes formulir dan tindakan Flutter, serta CRUD dan penugasan pada transaksi Supabase aktual. | Bukti historis pada baris ini. |
+| 2.2 | AC-06 | AC-05, AC-06, AC-07, AC-08 | PASS | PASS | Tes formulir dan tindakan Flutter, serta CRUD dan penugasan pada transaksi Supabase aktual. | Bukti historis pada baris ini. |
+| 2.2 | AC-07 | AC-05, AC-06, AC-07, AC-08 | PASS | PASS | Tes formulir dan tindakan Flutter, serta CRUD dan penugasan pada transaksi Supabase aktual. | Bukti historis pada baris ini. |
+| 2.2 | AC-08 | AC-05, AC-06, AC-07, AC-08 | PASS | PASS | Tes formulir dan tindakan Flutter, serta CRUD dan penugasan pada transaksi Supabase aktual. | Bukti historis pada baris ini. |
+| 2.2 | AC-09 | AC-09 | PASS | PASS | Pencarian nomor polisi, filter jenis, status, dan keaktifan tersedia. Pencarian pelat diuji di Flutter. | Bukti historis pada baris ini. |
+| 2.2 | AC-10 | AC-10, AC-11, AC-12 | PASS | PASS | Tambah, edit, dan hapus muatan menunggu diuji melalui Flutter dan SQL. | Bukti historis pada baris ini. |
+| 2.2 | AC-11 | AC-10, AC-11, AC-12 | PASS | PASS | Tambah, edit, dan hapus muatan menunggu diuji melalui Flutter dan SQL. | Bukti historis pada baris ini. |
+| 2.2 | AC-12 | AC-10, AC-11, AC-12 | PASS | PASS | Tambah, edit, dan hapus muatan menunggu diuji melalui Flutter dan SQL. | Bukti historis pada baris ini. |
+| 2.2 | AC-13 | AC-13 | PASS | PASS | Filter kategori dan pencarian gabungan diuji di Flutter. | Bukti historis pada baris ini. |
+| 2.2 | AC-14 | AC-14, AC-15 | PASS | PASS | Berat unit dan volume diuji dengan hitungan pasti di PostgreSQL dan formulir Flutter. | Bukti historis pada baris ini. |
+| 2.2 | AC-15 | AC-14, AC-15 | PASS | PASS | Berat unit dan volume diuji dengan hitungan pasti di PostgreSQL dan formulir Flutter. | Bukti historis pada baris ini. |
+| 2.2 | AC-16 | AC-16, AC-17, AC-18 | PASS | PASS | Gudang tidak dapat mengubah kendaraan atau hapus muatan. Pengemudi hanya membaca armada penugasannya. Akses anonim dan perubahan status muatan tanpa izin ditolak. | Bukti historis pada baris ini. |
+| 2.2 | AC-17 | AC-16, AC-17, AC-18 | PASS | PASS | Gudang tidak dapat mengubah kendaraan atau hapus muatan. Pengemudi hanya membaca armada penugasannya. Akses anonim dan perubahan status muatan tanpa izin ditolak. | Bukti historis pada baris ini. |
+| 2.2 | AC-18 | AC-16, AC-17, AC-18 | PASS | PASS | Gudang tidak dapat mengubah kendaraan atau hapus muatan. Pengemudi hanya membaca armada penugasannya. Akses anonim dan perubahan status muatan tanpa izin ditolak. | Bukti historis pada baris ini. |
+| 2.2 | AC-19 | AC-19 | PASS | PASS | Data demo tersimpan dan terbaca lagi pada kueri Supabase terpisah. | Bukti historis pada baris ini. |
+| 2.2 | AC-20 | AC-20 | PARTIAL | PASS | Statistik mengambil katalog Supabase melalui repositori produksi. Nilai dan render dashboard diuji dengan fixture. Dashboard dengan JWT demo aktual belum diuji ulang. | Supabase dan dashboard Gudang live; laporan Admin Web live (Phase 2.6). |
+| 2.2 | AC-21 | AC-21, AC-22, AC-23 | PASS | PASS | Lima lebar Chrome diperiksa visual. Katalog dan formulir juga dirender pada emulator Android. | Bukti historis pada baris ini. |
+| 2.2 | AC-22 | AC-21, AC-22, AC-23 | PASS | PASS | Lima lebar Chrome diperiksa visual. Katalog dan formulir juga dirender pada emulator Android. | Bukti historis pada baris ini. |
+| 2.2 | AC-23 | AC-21, AC-22, AC-23 | PASS | PASS | Lima lebar Chrome diperiksa visual. Katalog dan formulir juga dirender pada emulator Android. | Bukti historis pada baris ini. |
+| 2.2 | AC-24 | AC-24 | PARTIAL | PARTIAL | Regresi autentikasi Flutter dan pembukaan login APK standar lulus. Sesi login demo aktual belum diulang pada phase ini. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.2 | AC-25 | AC-25 | PASS | PASS | Analisis bersih dan 17 tes Flutter lulus. | Bukti historis pada baris ini. |
+| 2.2 | AC-26 | AC-26 | PASS | PASS | Build Web release, APK Android debug, dan APK Android release berhasil. | Bukti historis pada baris ini. |
+| 2.2 | AC-27 | AC-27 | PASS | PASS | Laporan kumulatif diperbarui. | Bukti historis pada baris ini. |
+| 2.3.1 | AC-01 | Lingkungan produksi Blender berfungsi | PASS | PASS | Blender 5.3.1 terverifikasi pada Windows 11 AMD64 / RTX 5060 | Bukti historis pada baris ini. |
+| 2.3.1 | AC-02 | Integrasi MCP terverifikasi | PASS | PASS | Blender Lab MCP v1.0.3 (`blender_blender`, 26 tools, smoke test 14 langkah) | Bukti historis pada baris ini. |
+| 2.3.1 | AC-03 | Enam model kendaraan selesai | PASS | PASS | `pickup`, `box_truck`, `light_duty`, `medium_duty`, `heavy_duty`, `container` | Bukti historis pada baris ini. |
+| 2.3.1 | AC-04 | Berkas sumber `.blend` tersedia | PASS | PASS | 6 kendaraan + 7 kargo + 5 environment (tanpa `.blend1`) | Bukti historis pada baris ini. |
+| 2.3.1 | AC-05 | Berkas runtime GLB tersedia | PASS | PASS | 6 GLB truk + 6 GLB kargo terverifikasi | Bukti historis pada baris ini. |
+| 2.3.1 | AC-06 | Identitas visual kendaraan konsisten | PASS | PASS | Kabin putih porselen, bodi merah industri `#A52D26`, sasis charcoal, logo/emblem resmi | Bukti historis pada baris ini. |
+| 2.3.1 | AC-07 | Mesh dinding kompartemen independen | PASS | PASS | `Cargo_Floor`, `Cargo_Wall_Left/Right/Front`, `Cargo_Roof` (tertutup), pintu terpisah | Bukti historis pada baris ini. |
+| 2.3.1 | AC-08 | Batas ruang kargo akurat | PASS | PASS | Cocok dengan seed Supabase; `0` verteks intrusi di 6 truk | Bukti historis pada baris ini. |
+| 2.3.1 | AC-09 | Konvensi koordinat dapat diprediksi | PASS | PASS | Blender Z-up (`-Y` depan) → glTF Y-up (`+Z` depan, `-Z` belakang, `+X` kiri, `-X` kanan) | Bukti historis pada baris ini. |
+| 2.3.1 | AC-10 | Node attachment kargo tersedia | PASS | PASS | `Cargo_Origin`, `Cargo_Max`, `Cargo_Center`, `Cargo_Entry`, `Rear_Door_Pivot_` | Bukti historis pada baris ini. |
+| 2.3.1 | AC-11 | Kualitas material ekspor terverifikasi | PASS | PASS | 12 material Principled BSDF per truk lolos re-import | Bukti historis pada baris ini. |
+| 2.3.1 | AC-12 | Aset kotak kargo unit dibuat | PASS | PASS | `cargo_box_unit.glb` (`1×1×1 m`, origin tengah, `Mat_Cargo_Unit_Recolorable`) | Bukti historis pada baris ini. |
+| 2.3.1 | AC-13 | Aset kargo pendukung dibuat | PASS | PASS | `cardboard_box`, `small_parcel`, `wooden_crate`, `plastic_crate`, `wooden_pallet` | Bukti historis pada baris ini. |
+| 2.3.1 | AC-14 | Gambar katalog kendaraan dibuat | PASS | PASS | 6 WebP di `assets/images/3d/vehicles/` | Bukti historis pada baris ini. |
+| 2.3.1 | AC-15 | Ilustrasi environment logistik dibuat | PASS | PASS | 5 WebP di `assets/images/3d/environments/` + 4 WebP kargo | Bukti historis pada baris ini. |
+| 2.3.1 | AC-16 | Statistik aset tercatat | PASS | PASS | Segitiga, verteks, material, ukuran, dan dimensi terukur pada JSON validasi dan manifest | Bukti historis pada baris ini. |
+| 2.3.1 | AC-17 | Manifest mesin lengkap | PASS | PASS | `design/asset-specs/vehicle_manifest.json` (`1.0.0`, `checkpoint: "D"`) | Bukti historis pada baris ini. |
+| 2.3.1 | AC-18 | Path aset terverifikasi | PASS | PASS | 80/80 path unik ditemukan di disk | Bukti historis pada baris ini. |
+| 2.3.1 | AC-19 | Validasi ekspor & re-import selesai | PASS | PASS | 12/12 GLB lolos re-import di Blender 5.3.1 (`parity_ok: true`) | Bukti historis pada baris ini. |
+| 2.3.1 | AC-20 | Handoff integrasi teknis disiapkan | PASS | PASS | Kontrak, strategi resizing, dan catatan kompatibilitas dicatat pada bagian ini | Bukti historis pada baris ini. |
+| 2.3.1 | AC-21 | Aplikasi di luar folder aset tidak diubah saat Phase 2.3.1 | PASS | PASS | Audit `git status --short` hanya mencatat `design/`, `assets/models/`, dan `assets/images/3d/` dari Phase 2.3.1 | Bukti historis pada baris ini. |
+| 2.3.1 | AC-22 | Siap untuk integrasi runtime Phase 2.3.3 | PASS | PASS | GLB standar tanpa decoder tambahan; belum diklaim terintegrasi di viewer Three.js | Bukti historis pada baris ini. |
+| 2.3.2 | AC-01 | Algoritma alokasi diimplementasikan | PASS | PASS | `extreme_point_packer.dart` (`ep-3d-v1.0.0`) | Bukti historis pada baris ini. |
+| 2.3.2 | AC-02 | Hasil deterministik terverifikasi | PASS | PASS | Tes serialisasi identik pada `allocation_algorithm_test.dart` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-03 | Pemilihan kendaraan bekerja | PASS | PASS | Step 01 `AllocationScreen` + `allocation_workflow_test.dart` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-04 | Pemilihan muatan & kuantitas bekerja | PASS | PASS | Step 02 pencarian, kategori, & kuantitas parsial | Bukti historis pada baris ini. |
+| 2.3.2 | AC-05 | Validasi dimensi bekerja | PASS | PASS | Tes `INVALID_DIMENSIONS`, `CARGO_TOO_LARGE`, `ceil/floor` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-06 | Validasi daya angkut bekerja | PASS | PASS | Tes `PAYLOAD_LIMIT` & validasi server SQL | Bukti historis pada baris ini. |
+| 2.3.2 | AC-07 | Pencegahan tabrakan bekerja | PASS | PASS | AABB 3D ketat di Dart & PL/pgSQL | Bukti historis pada baris ini. |
+| 2.3.2 | AC-08 | Aturan rotasi bekerja | PASS | PASS | Tes `allowRotation`, dedup kubus, & tegak fragile | Bukti historis pada baris ini. |
+| 2.3.2 | AC-09 | Pembatasan barang pecah belah bekerja | PASS | PASS | Dart & SQL menolak penumpukan di atas fragile & miring | Bukti historis pada baris ini. |
+| 2.3.2 | AC-10 | Pembatasan stackability bekerja | PASS | PASS | Tes `STACKING_RESTRICTION` di Dart & SQL | Bukti historis pada baris ini. |
+| 2.3.2 | AC-11 | Validasi penopang bekerja | PASS | PASS | Penopang penuh tunggal & multi-permukaan di Dart & SQL | Bukti historis pada baris ini. |
+| 2.3.2 | AC-12 | Urutan muat dihasilkan | PASS | PASS | Kahn DAG topologis di `loading_sequence.dart` & cek SQL | Bukti historis pada baris ini. |
+| 2.3.2 | AC-13 | Alokasi parsial didukung | PASS | PASS | Reservasi parsial 7/10 → `pending`, 3/10 → `allocated` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-14 | Alasan tidak teralokasi tersedia | PASS | PASS | 9 kode alasan + UI `Muatan tidak teralokasi` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-15 | Utilisasi volume akurat | PASS | PASS | Uji exact-fit 100%, multi-box 100%, parsial | Bukti historis pada baris ini. |
+| 2.3.2 | AC-16 | Utilisasi berat akurat | PASS | PASS | Integer satuan `0,01 kg` (10 gram) diuji di Dart & SQL | Bukti historis pada baris ini. |
+| 2.3.2 | AC-17 | Skema database alokasi bekerja | PARTIAL | PASS | Teruji 100% di PGlite lokal; belum di-push ke Supabase remote | Katalog live menampilkan tabel alokasi/RLS; migrasi dan suite SQL lokal lulus. |
+| 2.3.2 | AC-18 | Persistensi draft bekerja | PASS | PASS | RPC `save_load_allocation_draft` (SQL) + widget test | Bukti historis pada baris ini. |
+| 2.3.2 | AC-19 | Konfirmasi transaksional bekerja | PARTIAL | PASS | RPC `confirm_load_allocation` teruji di PGlite lokal; belum diterapkan ke Supabase remote | Uji Supabase Phase 2.4 menjalankan konfirmasi; dua koneksi ulang pada skema saat ini menghasilkan satu reservasi. |
+| 2.3.2 | AC-20 | Reservasi duplikat ditolak | PASS | PASS | Indeks unik parsial armada & cek `cargo_reservations` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-21 | Izin Admin bekerja | PASS | PASS | Diuji pada SQL RLS/RPC & widget test | Bukti historis pada baris ini. |
+| 2.3.2 | AC-22 | Izin Gudang bekerja | PASS | PASS | Diuji pada SQL RLS/RPC & widget test | Bukti historis pada baris ini. |
+| 2.3.2 | AC-23 | Izin baca-saja Pengemudi bekerja | PASS | PASS | `DriverAllocationScreen` & isolasi SQL RLS | Bukti historis pada baris ini. |
+| 2.3.2 | AC-24 | Operasi DB tidak sah ditolak | PASS | PASS | `42501` pada mutasi langsung & RPC oleh pengemudi/anon | Bukti historis pada baris ini. |
+| 2.3.2 | AC-25 | Validasi penempatan sisi server bekerja | PASS | PASS | 8 kasus penempatan invalid ditolak di `load_allocations.sql` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-26 | Riwayat alokasi bekerja | PASS | PASS | Filter status, buka ulang detail, & pembatalan | Bukti historis pada baris ini. |
+| 2.3.2 | AC-27 | UI yang disetujui dipertahankan | PASS | PASS | `FleetColors`, `Manrope`/`Inter`, hero asimetris, dock peran | Bukti historis pada baris ini. |
+| 2.3.2 | AC-28 | Responsivitas mobile & desktop terverifikasi | PASS | PASS | Widget test `390 px` & `1200 px` tanpa overflow | Bukti historis pada baris ini. |
+| 2.3.2 | AC-29 | Benchmark performa dijalankan | PASS | PASS | 10 (`3,3 ms`), 50 (`23,0 ms`), 100 (`81,7 ms`) unit terukur | Bukti historis pada baris ini. |
+| 2.3.2 | AC-30 | Regresi modul yang ada lolos | PASS | PASS | 17/17 tes lama Flutter + 2/2 tes viewer + SQL lama lolos | Bukti historis pada baris ini. |
+| 2.3.2 | AC-31 | Analisis & tes Flutter lolos | PASS | PASS | `flutter analyze` 0 isu, `flutter test` 35/35 lolos | Bukti historis pada baris ini. |
+| 2.3.2 | AC-32 | Build rilis Web & Android berhasil | PASS | PASS | `build\web` (`71.1s`) & `app-release.apk` (`56.3 MB`, `75.9s`) | Bukti historis pada baris ini. |
+| 2.3.2 | AC-33 | Kontrak integrasi Three.js disiapkan | PASS | PASS | `allocation_contract_schema.json` + `allocation_viewer_contract.dart` | Bukti historis pada baris ini. |
+| 2.3.2 | AC-34 | Laporan kumulatif diperbarui | PASS | PASS | Bagian Phase 2.3.2 ditambahkan ke `FLEETLOAD_PROJECT_REPORT.md` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-01 | Enam model kendaraan GLB termuat | PASS | PASS | 6/6 GLB lulus di Chrome SwiftShader (`missingNodes = 0`) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-02 | Manifest kendaraan aktual digunakan | PASS | PASS | `manifest.ts` terverifikasi paritas 100% dengan `vehicle_manifest.json` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-03 | Hierarki model benar terdeteksi | PASS | PASS | Validasi node wajib & opsional (`pickup` tanpa atap) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-04 | Penempatan kargo aktual dirender | PASS | PASS | `AllocationViewerPanel` mengirim kontrak `loadAllocation` asli | Bukti historis pada baris ini. |
+| 2.3.3 | AC-05 | Konversi koordinat akurat | PASS | PASS | Tes unit TS & Dart + verifikasi posisi akhir animasi eksak | Bukti historis pada baris ini. |
+| 2.3.3 | AC-06 | Dimensi kargo akurat | PASS | PASS | Skala `w/100, h/100, l/100` tanpa rotasi/konversi ganda | Bukti historis pada baris ini. |
+| 2.3.3 | AC-07 | Orientasi kargo akurat | PASS | PASS | Mengikuti bounding box hasil orientasi Phase 2.3.2 | Bukti historis pada baris ini. |
+| 2.3.3 | AC-08 | Adaptasi dimensi kompartemen bekerja | PASS | PASS | Uji visual `520×210×220 cm` di `box_custom_compartment.png` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-09 | Mode Eksterior bekerja | PASS | PASS | Diverifikasi di `box_exterior.png` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-10 | Mode Cutaway bekerja | PASS | PASS | Diverifikasi di `box_cutaway_perspective.png` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-11 | Tampilan Atas bekerja | PASS | PASS | Diverifikasi di `box_top.png` (atap disembunyikan, ortografik) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-12 | Tampilan Kiri bekerja | PASS | PASS | Diverifikasi di `box_left.png` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-13 | Tampilan Kanan bekerja | PASS | PASS | Diverifikasi di `box_right.png` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-14 | Tampilan Belakang bekerja | PASS | PASS | Diverifikasi di `box_rear.png` (pintu terbuka) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-15 | Orbit & zoom perspektif bekerja | PASS | PASS | `OrbitControls` dengan damping & auto-framing `Box3` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-16 | Animasi muat bekerja | PASS | PASS | `box_loading_mid.png` + verifikasi urutan `1..N` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-17 | Animasi bongkar bekerja | PASS | PASS | Urutan terbalik `N..1`, akhir kosong terverifikasi | Bukti historis pada baris ini. |
+| 2.3.3 | AC-18 | Kontrol playback bekerja | PASS | PASS | `Muat`/`Bongkar`, play/pause/resume/restart/step, `0.5x/1x/2x` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-19 | Posisi akhir animasi akurat | PASS | PASS | Assertion `position == target` untuk semua unit di `phase233_verify.mjs` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-20 | Inspeksi kargo bekerja | PASS | PASS | Raycast klik memilih `bench-6` (`box_selected_cargo.png`) + kartu detail | Bukti historis pada baris ini. |
+| 2.3.3 | AC-21 | Izin viewer Admin bekerja | PASS | PASS | Terintegrasi pada `AllocationScreen` & showcase `/visualisasi` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-22 | Izin viewer Gudang bekerja | PASS | PASS | Terintegrasi pada `AllocationScreen` & showcase `/visualisasi` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-23 | Izin baca-saja Pengemudi bekerja | PASS | PASS | `DriverAllocationScreen` tanpa tombol mutasi (widget test) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-24 | Integrasi Flutter Web bekerja | PASS | PASS | `iframe` + `postMessage` + `build/web` boot 0 error | Bukti historis pada baris ini. |
+| 2.3.3 | AC-25 | Integrasi Android WebView bekerja | PARTIAL | PASS | Kode bridge chunked `256 KB` & APK rilis lulus; belum diuji pada perangkat/emulator Android (`NO_ADB`) | WebView dengan GLB dan 6 unit terverifikasi pada emulator dalam audit lanjutan Phase 2.3.3. |
+| 2.3.3 | AC-26 | Tata letak responsif bekerja | PASS | PASS | Widget test `360/390/430/768/1440 px` + smoke test Web `390/1440` | Bukti historis pada baris ini. |
+| 2.3.3 | AC-27 | Identitas UI yang disetujui dipertahankan | PASS | PASS | Palet `#A52D26`/`#1C1C1C`/`#F5F4F1`, Manrope/Inter, navigasi peran | Bukti historis pada baris ini. |
+| 2.3.3 | AC-28 | Aset statis kendaraan terintegrasi | PASS | PASS | WebP katalog pada armada, muatan, form alokasi, dan hero gudang | Bukti historis pada baris ini. |
+| 2.3.3 | AC-29 | Penanganan error viewer bekerja | PASS | PASS | `INVALID_COMMAND` → `viewerError`, fallback teks tetap utuh | Bukti historis pada baris ini. |
+| 2.3.3 | AC-30 | Pembersihan resource terverifikasi | PASS | PASS | `dispose` memutus listener, timeline GSAP, renderer, dan menghapus canvas | Bukti historis pada baris ini. |
+| 2.3.3 | AC-31 | Benchmark performa dijalankan | PASS | PASS | 10/50/100 unit diukur nyata di Chrome SwiftShader & Dart VM | Bukti historis pada baris ini. |
+| 2.3.3 | AC-32 | Tes otomatis lulus | PASS | PASS | 42/42 Flutter + 5/5 viewer TS + 8/8 SQL lokal | Bukti historis pada baris ini. |
+| 2.3.3 | AC-33 | Build rilis Web berhasil | PASS | PASS | `build/web` (`61,5s`, Wasm dry run succeeded) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-34 | Build rilis Android berhasil | PASS | PASS | `app-release.apk` (`58,1 MB`, `99,3s`, JDK 21) | Bukti historis pada baris ini. |
+| 2.3.3 | AC-35 | Laporan kumulatif diperbarui | PASS | PASS | Bagian Phase 2.3.3 ditambahkan ke `FLEETLOAD_PROJECT_REPORT.md` | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-01 | Akar masalah teridentifikasi | PASS | PASS | 5 akar masalah terdokumentasi di atas | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-02 | Viewer operasional lama dihapus/diisolasi | PASS | PASS | 0 kecocokan string lama di `lib/` & `visualization/`, tes regresi lulus | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-03 | Routing alokasi Admin benar | PASS | PASS | `admin/alokasi` → `AllocationScreen` (`01_admin_alokasi_empty_1440.png`) | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-04 | Routing alokasi Gudang benar | PASS | PASS | `warehouse_staff/alokasi` → `AllocationScreen` (`android_emulator_alokasi.png`) | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-05 | Routing visualisasi Pengemudi benar | PASS | PASS | `driver/muatan` → `DriverAllocationScreen` (tes unit baca-saja) | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-06 | GLB Blender nyata dirender di dalam Flutter | PASS | PASS | Terbukti di Chrome Flutter Web & Android Emulator `WebViewWidget` | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-07 | Muatan alokasi nyata dirender | PASS | PASS | 6/6 unit Supabase nyata pada `android_emulator_3d_hero_cargo.png` | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-08 | Seluruh 6 tipe kendaraan tetap didukung | PASS | PASS | Paritas `manifest.ts` & uji 6/6 GLB lulus | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-09 | Kontrol kamera produksi bekerja | PASS | PASS | `Perspektif`/`Atas`/`Kiri`/`Kanan`/`Belakang`/`Reset` terverifikasi | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-10 | Kontrol playback muat & bongkar bekerja | PASS | PASS | `Muat`/`Bongkar`, `0.5x/1x/2x`, langkah & progress bar tampil & aktif | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-11 | Metrik utilisasi aktual ditampilkan | PASS | PASS | `19.03%` Vol (`0.804 m³`), `16.21%` Berat (`145.85 / 900 kg`) | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-12 | Identitas visual FleetLoad terjaga | PASS | PASS | Palet `#A52D26`/`#1C1C1C`/`#F5F4F1`, Manrope/Inter, WebP Blender | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-13 | Tata letak mobile terverifikasi | PASS | PASS | Live Android Emulator `1080×2400` + widget test `360/390/430 px` | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-14 | Tata letak desktop terverifikasi | PASS | PASS | Real Flutter Web `1440×960` (`01_admin_alokasi_empty_1440.png`) + tes `768/1440 px` | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-15 | Empty state jujur (tanpa muatan fiktif) | PASS | PASS | Pill `"Kompartemen kosong — belum ada muatan dialokasikan"` (`cargoCount: 0`) | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-16 | Masalah build & cache teratasi | PASS | PASS | Rebuild Vite, Flutter Web + APK dengan `.env`, install ulang di emulator | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-17 | Tangkapan layar aplikasi nyata disediakan | PASS | PASS | Screenshot live Android Emulator & real Flutter Web (`phase233-app/`) | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-18 | Tes regresi lulus | PASS | PASS | `43/43` Flutter, `5/5` viewer TS, `8/8` SQL lokal, `0` isu `analyze` | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-19 | Izin peran tetap terjaga | PASS | PASS | Admin, Warehouse, Driver baca-saja teruji di widget & SQL tests | Bukti historis pada baris ini. |
+| 2.3.3 | FIX-20 | Laporan kumulatif diperbarui | PASS | PASS | Bagian ini ditambahkan ke `FLEETLOAD_PROJECT_REPORT.md` | Bukti historis pada baris ini. |
+| 2.4 | AC-01 | AC-01 sampai AC-04 — identitas, token, regenerasi, pratinjau | PASS | PASS | SQL lokal dan widget QR. Token tetap sama setelah pembatalan aman dan konfirmasi ulang. | Bukti historis pada baris ini. |
+| 2.4 | AC-02 | AC-01 sampai AC-04 — identitas, token, regenerasi, pratinjau | PASS | PASS | SQL lokal dan widget QR. Token tetap sama setelah pembatalan aman dan konfirmasi ulang. | Bukti historis pada baris ini. |
+| 2.4 | AC-03 | AC-01 sampai AC-04 — identitas, token, regenerasi, pratinjau | PASS | PASS | SQL lokal dan widget QR. Token tetap sama setelah pembatalan aman dan konfirmasi ulang. | Bukti historis pada baris ini. |
+| 2.4 | AC-04 | AC-01 sampai AC-04 — identitas, token, regenerasi, pratinjau | PASS | PASS | SQL lokal dan widget QR. Token tetap sama setelah pembatalan aman dan konfirmasi ulang. | Bukti historis pada baris ini. |
+| 2.4 | AC-05 | AC-05 sampai AC-07 — simpan PNG, cetak satu dan beberapa label | PARTIAL | PARTIAL | PNG dan PDF A4 berhasil dibuat. Alur sistem penyimpanan dan printer fisik belum diverifikasi menyeluruh. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-06 | AC-05 sampai AC-07 — simpan PNG, cetak satu dan beberapa label | PARTIAL | PARTIAL | PNG dan PDF A4 berhasil dibuat. Alur sistem penyimpanan dan printer fisik belum diverifikasi menyeluruh. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-07 | AC-05 sampai AC-07 — simpan PNG, cetak satu dan beberapa label | PARTIAL | PARTIAL | PNG dan PDF A4 berhasil dibuat. Alur sistem penyimpanan dan printer fisik belum diverifikasi menyeluruh. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-08 | decoding label | PASS | PASS | Decoder independen membaca PNG dan kedua QR pada PDF yang diraster. | Bukti historis pada baris ini. |
+| 2.4 | AC-09 | kamera Web | PARTIAL | PARTIAL | Komponen Flutter menerima token dari frame melalui getUserMedia pada Chrome localhost dengan kamera virtual. Tangkapan layar `web-camera.png`. Kamera fisik dan alur dari login hingga RPC belum diuji bersama. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-10 | kamera Android | PARTIAL | PARTIAL | CameraX/ML Kit membaca token label persis dari kamera virtual pada emulator API 36. Tangkapan layar `android-camera.png`. Pengujian ponsel fisik dan endpoint melalui sesi aplikasi masih terbuka. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-11 | izin kamera | PARTIAL | PARTIAL | Kamera Android diuji dengan permission runtime diberikan sebelumnya, Web dengan izin kamera pada origin lokal. Siklus penolakan dan pemberian izin ulang belum diverifikasi. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-12 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-13 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-14 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-15 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-16 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-17 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-18 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-19 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-20 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-21 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-22 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-23 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-24 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-25 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-26 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-27 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-28 | AC-12 sampai AC-28 — input, alokasi, verifikasi, urutan, progres dan transaksi | PASS | PASS | Widget Flutter, PostgreSQL lokal dan transaksi uji yang di-rollback di Supabase. | Bukti historis pada baris ini. |
+| 2.4 | AC-29 | scan bersamaan | PASS | PASS | Dua koneksi PostgreSQL lokal. Satu scan diterima, satu ditolak sebagai duplikat. | Bukti historis pada baris ini. |
+| 2.4 | AC-30 | AC-30 sampai AC-34 — peran, RLS, RPC dan log | PASS | PASS | SQL lokal, uji Supabase dan widget. | Bukti historis pada baris ini. |
+| 2.4 | AC-31 | AC-30 sampai AC-34 — peran, RLS, RPC dan log | PASS | PASS | SQL lokal, uji Supabase dan widget. | Bukti historis pada baris ini. |
+| 2.4 | AC-32 | AC-30 sampai AC-34 — peran, RLS, RPC dan log | PASS | PASS | SQL lokal, uji Supabase dan widget. | Bukti historis pada baris ini. |
+| 2.4 | AC-33 | AC-30 sampai AC-34 — peran, RLS, RPC dan log | PASS | PASS | SQL lokal, uji Supabase dan widget. | Bukti historis pada baris ini. |
+| 2.4 | AC-34 | AC-30 sampai AC-34 — peran, RLS, RPC dan log | PASS | PASS | SQL lokal, uji Supabase dan widget. | Bukti historis pada baris ini. |
+| 2.4 | AC-35 | AC-35 dan AC-36 — siklus kamera dan gangguan jaringan | PARTIAL | PARTIAL | Kamera ditutup saat berpindah mode, alokasi, atau membuka 3D. Kunci retry SQL teruji. Gangguan jaringan perangkat dan seluruh siklus izin belum diuji. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-36 | AC-35 dan AC-36 — siklus kamera dan gangguan jaringan | PARTIAL | PARTIAL | Kamera ditutup saat berpindah mode, alokasi, atau membuka 3D. Kunci retry SQL teruji. Gangguan jaringan perangkat dan seluruh siklus izin belum diuji. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-37 | AC-37 dan AC-38 — status Three.js dan viewer GLB | PARTIAL | PARTIAL | Kontrak status dan bundel Three.js lulus build, 16 aset rilis Web terdeteksi. Chrome juga memuat enam GLB serta lulus kontrol kamera, cutaway, pemilihan, playback dan disposal. Perubahan warna setelah scan live belum diuji pada kedua platform. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-38 | AC-37 dan AC-38 — status Three.js dan viewer GLB | PARTIAL | PARTIAL | Kontrak status dan bundel Three.js lulus build, 16 aset rilis Web terdeteksi. Chrome juga memuat enam GLB serta lulus kontrol kamera, cutaway, pemilihan, playback dan disposal. Perubahan warna setelah scan live belum diuji pada kedua platform. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.4 | AC-39 | AC-39 dan AC-40 — identitas visual dan layout | PASS | PASS | Logo FleetLoad pada PDF, widget 360/390/430/768/1440 px serta boot Web 390×844 dan 1440×900. | Bukti historis pada baris ini. |
+| 2.4 | AC-40 | AC-39 dan AC-40 — identitas visual dan layout | PASS | PASS | Logo FleetLoad pada PDF, widget 360/390/430/768/1440 px serta boot Web 390×844 dan 1440×900. | Bukti historis pada baris ini. |
+| 2.4 | AC-41 | AC-41 sampai AC-43 — regresi dan build | PASS | PASS | 55 tes regresi Flutter lulus, ditambah satu uji ekspor. 6 tes Three.js lulus. Build Web dan APK rilis berhasil. APK akhir terpasang dan berjalan pada emulator utama `emulator-5554` (Activity cold launch 4,102 detik pada satu pengukuran, tanpa benchmark performa). | Bukti historis pada baris ini. |
+| 2.4 | AC-42 | AC-41 sampai AC-43 — regresi dan build | PASS | PASS | 55 tes regresi Flutter lulus, ditambah satu uji ekspor. 6 tes Three.js lulus. Build Web dan APK rilis berhasil. APK akhir terpasang dan berjalan pada emulator utama `emulator-5554` (Activity cold launch 4,102 detik pada satu pengukuran, tanpa benchmark performa). | Bukti historis pada baris ini. |
+| 2.4 | AC-43 | AC-41 sampai AC-43 — regresi dan build | PASS | PASS | 55 tes regresi Flutter lulus, ditambah satu uji ekspor. 6 tes Three.js lulus. Build Web dan APK rilis berhasil. APK akhir terpasang dan berjalan pada emulator utama `emulator-5554` (Activity cold launch 4,102 detik pada satu pengukuran, tanpa benchmark performa). | Bukti historis pada baris ini. |
+| 2.4 | AC-44 | Supabase live | PASS | PASS | Ketiga migrasi, uji RPC muat/bongkar dan akses peran diverifikasi di proyek FleetLoad. Pengujian dari sesi aplikasi live masih tercatat di V-03. | Bukti historis pada baris ini. |
+| 2.4 | AC-45 | laporan kumulatif | PASS | PASS | Bukti dan status ditambahkan pada laporan ini. | Bukti historis pada baris ini. |
+| 2.5 | AC-01 | AC-01 | PASS | PASS | Skema pengiriman dan indeks unik aktif lulus migrasi lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-02 | AC-02 | PASS | PASS | Skema histori lokasi dan posisi terbaru lulus migrasi lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-03 | AC-03 | PASS | PASS | Linimasa transaksi diuji di SQL lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-04 | AC-04 | PARTIAL | PARTIAL | Formulir tersedia dan RPC admin diuji lokal. Alur aplikasi live belum dituntaskan. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-05 | AC-05 | PASS | PASS | RPC menerima alokasi terkonfirmasi dan menolak ID yang tidak sah dalam suite lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-06 | AC-06 | PASS | PASS | Penugasan pengemudi divalidasi dari master armada dalam suite lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-07 | AC-07 | PASS | PASS | Konflik duplikat dan pengemudi lintas kendaraan ditolak di SQL lokal. Uji balapan dua koneksi masih terbuka. | Bukti historis pada baris ini. |
+| 2.5 | AC-08 | AC-08 | PARTIAL | PARTIAL | Asal dan tujuan ada di UI dan batas koordinat diuji di SQL. Uji visual belum selesai. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-09 | AC-09 | PARTIAL | PARTIAL | Dialog pemilih titik tampil di Chrome. Penyimpanan titik dan koordinat perangkat melalui UI belum diperiksa menyeluruh. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-10 | AC-10 | PASS | PASS | Tile OSM dirender pada build Web melalui peta pengemudi dan pemilih asal. | Bukti historis pada baris ini. |
+| 2.5 | AC-11 | AC-11 | PASS | PASS | Atribusi OSM dan tautan perbaikan peta terlihat bersama rute pada Chrome mobile. | Bukti historis pada baris ini. |
+| 2.5 | AC-12 | AC-12 | PASS | PASS | Polyline mengikuti geometri OSRM aktual pada Chrome, dengan titik pengiriman fixture. | Bukti historis pada baris ini. |
+| 2.5 | AC-13 | AC-13 | PASS | PASS | Respons aktual memberi jarak numerik dan digunakan untuk estimasi. | Bukti historis pada baris ini. |
+| 2.5 | AC-14 | AC-14 | PASS | PASS | Respons aktual memberi durasi numerik dan digunakan untuk estimasi. | Bukti historis pada baris ini. |
+| 2.5 | AC-15 | AC-15 | PASS | PASS | Tes Flutter memverifikasi kegagalan penyedia dan penolakan koordinat sebelum permintaan. | Bukti historis pada baris ini. |
+| 2.5 | AC-16 | AC-16 | PARTIAL | PARTIAL | Tugas dan detail pengemudi tersedia. Alur akun aktual belum dituntaskan. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-17 | AC-17 | PASS | PASS | SQL lokal menolak keberangkatan sebelum muat selesai. | Bukti historis pada baris ini. |
+| 2.5 | AC-18 | AC-18 | PASS | PASS | SQL lokal menerima keberangkatan yang memenuhi syarat dan menguji retry. | Bukti historis pada baris ini. |
+| 2.5 | AC-19 | AC-19 | PARTIAL | PARTIAL | Penanganan izin dan layanan GPS ada. Penolakan/pemberian izin perangkat belum diverifikasi. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-20 | AC-20 | PARTIAL | PARTIAL | GPS Web aktual belum diverifikasi. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-21 | AC-21 | PARTIAL | PARTIAL | APK dengan izin lokasi foreground berhasil dipasang dan dibuka. Sampel Android belum direkam. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-22 | AC-22 | PASS | PASS | RPC lokal menerima sampel dari pengemudi yang ditugaskan ketika perjalanan aktif. | Bukti historis pada baris ini. |
+| 2.5 | AC-23 | AC-23 | PASS | PASS | RPC dan RLS lokal menolak GPS lintas pengemudi. | Bukti historis pada baris ini. |
+| 2.5 | AC-24 | AC-24 | PARTIAL | PARTIAL | Publikasi kedua tabel terverifikasi pada Supabase aktual. Pengiriman event ke sesi aplikasi belum diuji. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-25 | AC-25 | PARTIAL | PARTIAL | Workspace peta Admin tersedia. Siaran aktual belum diuji. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-26 | AC-26 | PASS | PASS | Tes Flutter memverifikasi batas usia posisi. Tampilan dengan posisi aktual belum diverifikasi. | Bukti historis pada baris ini. |
+| 2.5 | AC-27 | AC-27 | PASS | PASS | Laporan tiba pengemudi teruji dalam SQL lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-28 | AC-28 | PASS | PASS | Transisi izin bongkar demo ditolak sebelum tiba untuk alokasi terkait. | Bukti historis pada baris ini. |
+| 2.5 | AC-29 | AC-29 | PASS | PASS | RPC QR bongkar yang sudah ada dipakai kembali dan diuji dalam transaksi lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-30 | AC-30 | PASS | PASS | Penyelesaian hanya lolos setelah semua unit bongkar terverifikasi. | Bukti historis pada baris ini. |
+| 2.5 | AC-31 | AC-31 | PASS | PASS | Reservasi selesai dilepas dan identitas unit terkirim tidak masuk kembali ke pool. | Bukti historis pada baris ini. |
+| 2.5 | AC-32 | AC-32 | PASS | PASS | Armada tersedia setelah operasi selesai. Pelepasan manual saat pengiriman aktif ditolak. | Bukti historis pada baris ini. |
+| 2.5 | AC-33 | AC-33 | PASS | PASS | Timeline dan pencegahan event keberangkatan ganda diverifikasi lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-34 | AC-34 | PARTIAL | PARTIAL | Histori per peran dan akses pengemudi ke alokasi historis teruji di SQL. Rute histori belum diuji visual. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-35 | AC-35 | PASS | PASS | RBAC lokal menolak GPS dan aksi keberangkatan oleh Admin. | Bukti historis pada baris ini. |
+| 2.5 | AC-36 | AC-36 | PASS | PASS | RBAC lokal menolak mutasi jadwal oleh Gudang dan mengizinkan QR yang sah. | Bukti historis pada baris ini. |
+| 2.5 | AC-37 | AC-37 | PASS | PASS | RBAC lokal menolak pembacaan dan perubahan kiriman pengemudi lain. | Bukti historis pada baris ini. |
+| 2.5 | AC-38 | AC-38 | PASS | PASS | RLS, grant langsung dan RPC diuji lokal serta pada Supabase aktual. | Bukti historis pada baris ini. |
+| 2.5 | AC-39 | AC-39 | PASS | PASS | Enam tes viewer GLB dan build Vite lulus. | Bukti historis pada baris ini. |
+| 2.5 | AC-40 | AC-40 | PASS | PASS | Suite SQL QR lama dan integrasi QR pengiriman lulus lokal. | Bukti historis pada baris ini. |
+| 2.5 | AC-41 | AC-41 | PASS | PASS | Tema, tipografi, dan ikon FleetLoad terlihat pada bukti render widget. Pemeriksaan live modul peta tetap terbuka. | Bukti historis pada baris ini. |
+| 2.5 | AC-42 | AC-42 | PASS | PASS | Lima lebar diperiksa lewat render widget dan Chrome dengan fixture. Sesi Gudang aktual juga membuka modul Pengiriman pada emulator. | Bukti historis pada baris ini. |
+| 2.5 | AC-43 | AC-43 | PARTIAL | PARTIAL | Cleanup ada pada listener, GPS dan map. Verifikasi lifecycle perangkat aktual tertunda. | Bukti historis pada baris ini. Bukti tambahan mengikuti batasan pada kolom sebelumnya dan register utang. |
+| 2.5 | AC-44 | AC-44 | PASS | PASS | 66 tes Flutter, 6 tes viewer dan 6 suite SQL lokal lulus. | Bukti historis pada baris ini. |
+| 2.5 | AC-45 | AC-45 | PASS | PASS | Build Web release selesai. | Bukti historis pada baris ini. |
+| 2.5 | AC-46 | AC-46 | PASS | PASS | APK rilis berhasil dibangun dan dipasang pada Pixel 7 API 36. | Bukti historis pada baris ini. |
+| 2.5 | AC-47 | AC-47 | PASS | PASS | Migrasi Supabase aktual, katalog akses dan transaksi lintas peran terverifikasi. Pengujian melalui sesi aplikasi tetap tercatat terpisah. | Bukti historis pada baris ini. |
+| 2.5 | AC-48 | AC-48 | PASS | PASS | Fase ini dicatat di laporan kumulatif. | Bukti historis pada baris ini. |
+| 2.6 | AC-01 | AC-01–03 | PASS | PASS | Server Web lokal dan tiga tangkapan dashboard baseline dari fixture. | Bukti historis pada baris ini. |
+| 2.6 | AC-02 | AC-01–03 | PASS | PASS | Server Web lokal dan tiga tangkapan dashboard baseline dari fixture. | Bukti historis pada baris ini. |
+| 2.6 | AC-03 | AC-01–03 | PASS | PASS | Server Web lokal dan tiga tangkapan dashboard baseline dari fixture. | Bukti historis pada baris ini. |
+| 2.6 | AC-04 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-05 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-06 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-07 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-08 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-09 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-10 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-11 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-12 | AC-04–12 | PASS | PASS | Definisi kanonis, pengujian SQL lokal dan live dengan armada, kuantitas parsial, posisi dan kapasitas snapshot. | Bukti historis pada baris ini. |
+| 2.6 | AC-13 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-14 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-15 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-16 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-17 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-18 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-19 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-20 | AC-13–20 | PASS | PASS | Dashboard Admin, Gudang dan Pengemudi memakai RPC yang sama dengan hasil tersegmentasi, antrean Gudang, aktivitas dan grafik data. | Bukti historis pada baris ini. |
+| 2.6 | AC-21 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-22 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-23 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-24 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-25 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-26 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-27 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-28 | AC-21–28 | PASS | PASS | Empat tipe laporan. SQL memeriksa status, substring, kendaraan, batas WIB, dan ringkasan yang sama pada dua halaman. | Bukti historis pada baris ini. |
+| 2.6 | AC-29 | AC-29–31 | PASS | PASS | Tes UTF-8 dan formula CSV, PDF multi-halaman serta pratinjau. | Bukti historis pada baris ini. |
+| 2.6 | AC-30 | AC-29–31 | PASS | PASS | Tes UTF-8 dan formula CSV, PDF multi-halaman serta pratinjau. | Bukti historis pada baris ini. |
+| 2.6 | AC-31 | AC-29–31 | PASS | PASS | Tes UTF-8 dan formula CSV, PDF multi-halaman serta pratinjau. | Bukti historis pada baris ini. |
+| 2.6 | AC-32 | AC-32 | PASS | PASS | Chrome mengunduh CSV dan membuat PDF lewat tombol workspace. Isi CSV dan header PDF diperiksa. | Bukti historis pada baris ini. |
+| 2.6 | AC-33 | AC-33 | PASS | PASS | Pada emulator API 36, APK fixture menyimpan CSV dan PDF ke Downloads. Isi CSV dan header PDF diverifikasi dari berkas yang disalin kembali. APK rilis dipasang ulang dan berjalan setelah pengujian. | Bukti historis pada baris ini. |
+| 2.6 | AC-34 | AC-34–39 | PASS | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. | Bukti historis pada baris ini. |
+| 2.6 | AC-35 | AC-34–39 | PASS | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. | Bukti historis pada baris ini. |
+| 2.6 | AC-36 | AC-34–39 | PASS | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. | Bukti historis pada baris ini. |
+| 2.6 | AC-37 | AC-34–39 | PASS | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. | Bukti historis pada baris ini. |
+| 2.6 | AC-38 | AC-34–39 | PASS | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. | Bukti historis pada baris ini. |
+| 2.6 | AC-39 | AC-34–39 | PASS | PASS | Histori mengikuti pemisahan peran yang ada. Tes SQL memeriksa admin-only, penolakan anon, isolasi Pengemudi dan hasil kosong. UI menyediakan kosong, gagal dan ulang. | Bukti historis pada baris ini. |
+| 2.6 | AC-40 | AC-40–42 | PASS | PASS | Tiga dashboard dan laporan dirender di lebar 390 dan 1440 px dengan tema FleetLoad pada fixture Chrome. | Bukti historis pada baris ini. |
+| 2.6 | AC-41 | AC-40–42 | PASS | PASS | Tiga dashboard dan laporan dirender di lebar 390 dan 1440 px dengan tema FleetLoad pada fixture Chrome. | Bukti historis pada baris ini. |
+| 2.6 | AC-42 | AC-40–42 | PASS | PASS | Tiga dashboard dan laporan dirender di lebar 390 dan 1440 px dengan tema FleetLoad pada fixture Chrome. | Bukti historis pada baris ini. |
+| 2.6 | AC-43 | AC-43–45 | PASS | PASS | Flutter analyze bersih, 69 tes Flutter dan 6 tes Three.js lulus. RPC dieksekusi terhadap data nyata lewat Supabase dan dashboard Gudang di emulator. | Bukti historis pada baris ini. |
+| 2.6 | AC-44 | AC-43–45 | PASS | PASS | Flutter analyze bersih, 69 tes Flutter dan 6 tes Three.js lulus. RPC dieksekusi terhadap data nyata lewat Supabase dan dashboard Gudang di emulator. | Bukti historis pada baris ini. |
+| 2.6 | AC-45 | AC-43–45 | PASS | PASS | Flutter analyze bersih, 69 tes Flutter dan 6 tes Three.js lulus. RPC dieksekusi terhadap data nyata lewat Supabase dan dashboard Gudang di emulator. | Bukti historis pada baris ini. |
+| 2.6 | AC-46 | AC-46–48 | PASS | PASS | Rilis Web dan Android berhasil dibangun. Tangkapan tiga dashboard dan laporan tersedia dari Chrome, serta dashboard Gudang dengan sesi aktual dari APK rilis Android. | Bukti historis pada baris ini. |
+| 2.6 | AC-47 | AC-46–48 | PASS | PASS | Rilis Web dan Android berhasil dibangun. Tangkapan tiga dashboard dan laporan tersedia dari Chrome, serta dashboard Gudang dengan sesi aktual dari APK rilis Android. | Bukti historis pada baris ini. |
+| 2.6 | AC-48 | AC-46–48 | PASS | PASS | Rilis Web dan Android berhasil dibangun. Tangkapan tiga dashboard dan laporan tersedia dari Chrome, serta dashboard Gudang dengan sesi aktual dari APK rilis Android. | Bukti historis pada baris ini. |
+| 2.6 | AC-49 | AC-49–50 | PASS | PASS | Catatan teknis dan verifikasi ditambahkan pada laporan kumulatif. | Bukti historis pada baris ini. |
+| 2.6 | AC-50 | AC-49–50 | PASS | PASS | Catatan teknis dan verifikasi ditambahkan pada laporan kumulatif. | Bukti historis pada baris ini. |
+
+
+## Phase 2.7 — Penutupan verifikasi tersisa
+
+Pemeriksaan memakai Web rilis FleetLoad di `http://127.0.0.1:8627/` dan daftar 22 kriteria terbuka dari register terdahulu. Bagian ini mengoreksi status fase asal hanya untuk cakupan yang lulus uji. Riwayat sebelumnya dipertahankan.
+
+### Auth dan rekonsiliasi migrasi
+
+- Signup publik dipertahankan aktif atas keputusan pengguna. Login anonim nonaktif. Katalog Supabase live menunjukkan `authenticated` tidak dapat memasukkan profil sendiri, mengubah `role`, atau mengaktifkan profil. Satu-satunya trigger aplikasi pada `auth.users` dalam hasil kueri adalah sinkronisasi email ketika email akun berubah. Uji SQL lokal menolak percobaan pembuatan profil untuk ketiga peran oleh akun Auth tanpa profil. Uji lokal juga mengonfirmasi akun tersebut tidak melihat armada, muatan, atau pengiriman dan ditolak oleh RPC dashboard serta laporan. Uji memakai identitas fixture, tanpa membuat pengguna Auth live.
+- Kueri katalog live menemukan semua 19 objek yang diperiksa, meliputi fungsi operasi, constraint, indeks, trigger, dan policy. Publikasi `supabase_realtime` berisi `shipments` dan `shipment_latest_locations`. Cek nama objek melengkapi bukti RLS pada 13 tabel dari checkpoint audit.
+- Perbedaan ledger yang tersisa tetap sama. Profiles lokal `20261229000000` tercatat remote sebagai `20261229181728`. Dashboard lokal `20261231120000` tercatat sebagai `20261231113707`. Migrasi `20261230070000`, `20261230080000` dan `20261230140000` tidak memiliki entri tersendiri setelah penerapan via SQL Editor. Objek yang diperiksa tersedia, tetapi kesetaraan seluruh definisi dan urutan metadata belum dibuktikan. Ledger tidak diubah dan migrasi lama tidak dijalankan ulang.
+
+### Matriks 22 kriteria terbuka
+
+| Phase | ID | Verifikasi | Status | Bukti, kendala, dan tindakan tersisa | Perlu pengguna |
+| --- | --- | --- | --- | --- | --- |
+| 2.2 | AC-24 | Login baru tiga peran pada proyek live | PARTIAL | Regresi autentikasi lokal lulus. Ulangi login dan cek dashboard/rute lintas peran dalam sesi demo yang terpisah. | Ya, login langsung |
+| 2.4 | AC-05 | Unduh QR PNG | PASS | Tombol Unduh PNG pada dialog produksi mengunduh `unit-qr.png`. Decoder independen membaca token unit. Fixture alokasi. | Tidak |
+| 2.4 | AC-06 | Cetak label satuan | PASS | Tombol Cetak label menyerahkan `single-label.pdf` ke browser. Raster PDF memuat QR yang sama dengan PNG. Cetak kertas fisik belum diuji. | Tidak untuk PDF |
+| 2.4 | AC-07 | Cetak batch label | PASS | Tombol Cetak semua label menyerahkan `batch-labels.pdf` ke browser. Kedua label dalam PDF dirender dan didekode menjadi token berbeda. Cetak kertas fisik belum diuji. | Tidak untuk PDF |
+| 2.4 | AC-09 | Kamera Web | PARTIAL | Kamera virtual telah membaca QR. Ulangi kamera nyata dan scan ke RPC dari sesi Gudang live. | Ya, sesi dan kamera |
+| 2.4 | AC-10 | Kamera Android | BLOCKED | Bukti emulator tersedia. Galaxy A54 belum tersedia untuk scan label dari kamera fisik. | Ya, ponsel dan sesi |
+| 2.4 | AC-11 | Izin kamera | BLOCKED | Uji penolakan, pemberian ulang, dan pemulihan pada ponsel masih diperlukan. | Ya, ponsel |
+| 2.4 | AC-35 | Siklus kamera | PARTIAL | Perlu mengamati track berhenti saat meninggalkan halaman dan kamera kembali aktif setelah dibuka ulang pada perangkat. | Ya, untuk perangkat fisik |
+| 2.4 | AC-36 | Gangguan jaringan | PARTIAL | Idempotensi dan konsistensi diuji di PostgreSQL. Perlu putus dan pulihkan jaringan saat scan pada sesi aplikasi, lalu cek log dan jumlah unit. | Ya, sesi Gudang live |
+| 2.4 | AC-37 | Status fisik dalam Three.js | PARTIAL | Protokol status diuji. Perlu amati warna unit sesudah perubahan muat dan bongkar pada alokasi live yang sama. | Ya, sesi live |
+| 2.4 | AC-38 | Regresi viewer GLB produksi | PASS | Handshake Flutter terbaru memuat GLB pada iframe sandbox. Enam kendaraan, kontrol kamera dan playback lulus tes viewer Chrome. | Tidak |
+| 2.5 | AC-04 | Membuat pengiriman | PARTIAL | Transaksi fixture SQL lulus. Buat pengiriman dari alokasi terkonfirmasi melalui sesi Admin live. | Ya, sesi Admin |
+| 2.5 | AC-08 | Asal dan tujuan | PARTIAL | Validasi koordinat SQL lulus. Simpan dua titik melalui UI dan cocokkan pada rincian pengiriman aktual. | Ya, sesi Admin |
+| 2.5 | AC-09 | Pemilih titik peta | PARTIAL | Dialog pernah tampil di Chrome. Simpan titik, buka ulang, dan cocokkan label serta koordinat. | Ya, sesi Admin |
+| 2.5 | AC-16 | Tugas Pengemudi | PARTIAL | UI fixture lulus. Periksa pengiriman dan muatan yang ditugaskan pada akun Pengemudi live dan pastikan akun lain tidak melihatnya. | Ya, sesi Pengemudi |
+| 2.5 | AC-19 | Izin GPS | BLOCKED | Perlu menolak lalu memberikan izin pada Galaxy A54 dan memeriksa pemulihan tracking. | Ya, ponsel |
+| 2.5 | AC-20 | GPS Web | PARTIAL | Perlu mengirim sampel lokasi pada pengiriman aktif dan mencocokkan timestamp server. Data emulasi harus dilabeli. | Ya, sesi Pengemudi |
+| 2.5 | AC-21 | GPS Android | BLOCKED | Perlu sampel lokasi aktual dan respons server pada Galaxy A54. | Ya, ponsel |
+| 2.5 | AC-24 | Realtime lintas sesi | PARTIAL | Publikasi live terkonfirmasi. Perlu buktikan sampel dari sesi Pengemudi diterima sesi Admin tanpa muat ulang. | Ya, dua sesi live |
+| 2.5 | AC-25 | Pemantauan Admin | PARTIAL | Perlu membandingkan marker dan waktu pembaruan dengan sampel tersimpan, termasuk status lokasi kedaluwarsa. | Ya, dua sesi live |
+| 2.5 | AC-34 | Riwayat per peran | PARTIAL | SQL memastikan isolasi. Perlu membuka riwayat setelah pengiriman uji yang sama tuntas, lalu cocokkan ID dan pembatasan akses. | Ya, sesi live |
+| 2.5 | AC-43 | Pembersihan resource tracking | PARTIAL | Tes disposal listener tersedia. Perlu membuktikan tracking dan subscription berhenti pada penyelesaian/logout dalam sesi live. | Ya, sesi live |
+
+### Perangkat fisik dan alur yang bergantung pada sesi
+
+ADB hanya mendeteksi emulator API 36. Pengguna mengonfirmasi Galaxy A54 5G belum tersedia. Checklist saat tersedia: aktifkan USB debugging, hubungkan dan otorisasi komputer, instal APK rilis, catat versi Android, login, uji izin kamera/GPS ditolak dan diberikan ulang, pindai label yang sama saat muat dan bongkar, kirim lokasi GPS aktual, cek marker Admin, buka GLB dan kontrol sentuh, lalu simpan PDF dan CSV. Uji perangkat belum dijalankan.
+
+Alur distribusi aplikasi live memakai satu kendaraan, satu alokasi, unit QR yang sama, dan satu ID pengiriman. Permintaan untuk menyiapkan sesi Admin, Gudang, dan Pengemudi dikirim. Jika sesi tidak tersedia, bukti transaksi SQL dan simulasi tetap dilaporkan terpisah.
+
+
+### Regresi akhir dan keputusan
+
+Flutter Analyze bersih, 69 tes Flutter, 6 tes Three.js, dan 6 suite SQL lulus. Build Web dan APK rilis lulus. Chrome memuat login di server rilis yang tetap berjalan serta menguji handshake GLB dengan sandbox `allow-scripts`. APK dipasang ulang dan berjalan di emulator. SHA-256 APK `821CB95ED04DD664F4A0C20A29E4661758F6C5CAA711E6747252DA1AE9236561`. Bukti label ada di `.dart_tool/fleetload-verification/phase27-closure/`.
+
+Dari **305** kriteria historis, **26** pernah terbuka, **4** ditutup pada audit sebelumnya, dan **4** tambahan ditutup dalam putaran ini. **18** masih terbuka. Status keseluruhan **PARTIAL**. Penutupan akhir masih menunggu sesi aplikasi live tiga peran, bukti Realtime lintas sesi, pengujian Galaxy A54 dan penyelesaian riwayat migrasi. Phase 2.8 belum dimulai.
+
+## Phase 2.7 — Verifikasi lanjutan dengan cakupan emulator
+
+Pengujian dilanjutkan sesuai keputusan pengguna untuk menunda perangkat fisik ke Phase 3.1. Riwayat audit dan register sebelumnya tetap berlaku sebagai catatan historis. Status di bawah mencerminkan bukti terbaru.
+
+### Bukti aplikasi dan database
+
+- Web rilis di `http://127.0.0.1:8627/` menggunakan tiga sesi independen. Brave menampilkan Admin Logistik, Chrome menampilkan Petugas Gudang dan Pengemudi. Sesi sudah diautentikasi oleh pengguna. Ketiganya menjalankan tindakan sesuai peran.
+- Petugas Gudang menghitung dan mengonfirmasi AL-00009, Box Truck Pasteur, satu unit Karton tekstil. Verifikasi muat diterima 1/1. Admin memilih alokasi tersebut dan membuat SH-7 dengan titik QA Phase 2.7 di Bandung. Pratinjau rute menampilkan geometri jalan, 7,4 km dan 9 menit.
+- Pengemudi melihat SH-7 dan AL-00009, memulai perjalanan dan mengirim GPS simulasi Chrome Sensors. Pada akurasi 150 m aplikasi menolak sampel. Pada 8 m server menerima lokasi. Admin menampilkan GPS terkini ±8 m dan marker tanpa memuat ulang halaman. Daftar Pengemudi juga menerima pengiriman baru tanpa refresh. Mekanisme polling cadangan ada setiap 30 detik sehingga pengamatan UI belum mengisolasi transport WebSocket.
+- Chrome DevTools Offline saat melaporkan tiba menampilkan pesan gangguan koneksi. Setelah jaringan dipulihkan, percobaan ulang berhasil. Gudang memverifikasi bongkar 1/1 dan menyelesaikannya. Admin melihat SH-7 Selesai, Pengemudi melihatnya di Riwayat. Data QA tetap tercatat dalam database dev.
+- Suite Flutter 70 tes lulus dan Flutter Analyze bersih. Tes tambahan retry QR setelah respons hilang lulus, termasuk penggunaan ulang kunci idempotensi. Suite viewer dari direktori visualization lulus 6 tes. Menjalankan tes Node dari root gagal menemukan manifest karena direktori kerja keliru. Perintah npm test dari visualization berhasil.
+- Pada emulator API 36, probe Flutter memakai fungsi chooseCurrentPosition. Penolakan izin menghasilkan pesan penolakan. Izin kemudian diberikan. Pembacaan sempat timeout dan dialog Location Accuracy Google muncul. Koordinat Bandung dikirim lewat ADB, tetapi fungsi belum mengembalikan sampel yang tervalidasi. APK rilis dipasang kembali dengan data aplikasi dipertahankan. SHA-256 rilis 821CB95ED04DD664F4A0C20A29E4661758F6C5CAA711E6747252DA1AE9236561.
+
+### Status 18 kriteria yang sebelumnya terbuka
+
+| Fase | ID | Status | Bukti atau sisa |
+| --- | --- | --- | --- |
+| 2.2 | AC-24 | PASS | Tiga sesi terautentikasi menampilkan dashboard dan operasi sesuai peran. |
+| 2.4 | AC-09 | PARTIAL | Kamera virtual Web dan callback QR telah diuji sebelumnya. Alur live menggunakan input kode. |
+| 2.4 | AC-10 | PARTIAL | CameraX/ML Kit membaca label virtual pada emulator pada audit terdahulu. Verifikasi kamera ke RPC live masih perlu diuji. |
+| 2.4 | AC-11 | PARTIAL | Izin kamera emulator pernah diberikan. Siklus penolakan dan pemberian ulang kamera masih perlu diuji. |
+| 2.4 | AC-35 | PARTIAL | Penghentian kamera pada perpindahan mode tercakup implementasi dan regresi. Pengamatan track kamera live saat keluar dan masuk ulang masih diperlukan. |
+| 2.4 | AC-36 | PARTIAL | Retry QR setelah respons hilang lulus widget dan SQL idempotensi. Gangguan jaringan saat scan live masih perlu diuji. |
+| 2.4 | AC-37 | PARTIAL | Status unit berubah menjadi Dimuat dan Dibongkar pada AL-00009. Warna unit dalam viewer live masih perlu dicocokkan pada setiap transisi. |
+| 2.5 | AC-04 | PASS | Admin membuat SH-7 dari AL-00009 melalui Web aktual. |
+| 2.5 | AC-08 | PASS | Titik asal dan tujuan tersimpan dan tampil pada detail SH-7. |
+| 2.5 | AC-09 | PASS | Pemilih peta menerima pin dan nama kedua titik serta digunakan dalam pengiriman. |
+| 2.5 | AC-16 | PASS | Pengemudi menerima tugas dan detail muatan SH-7, lalu memulai perjalanan. Isolasi lintas peran tercakup suite SQL. |
+| 2.5 | AC-19 | PARTIAL | Penolakan dan pemberian ulang izin lokasi Android diuji pada emulator. Pemulihan pembacaan GPS belum berhasil. |
+| 2.5 | AC-20 | PASS | Chrome Sensors mengirim koordinat simulasi dengan akurasi 8 m dan server menerima sampel. |
+| 2.5 | AC-21 | PARTIAL | APK dan izin emulator diuji. Sampel GPS dari aplikasi Android ke server belum terverifikasi. GPS fisik ditunda ke Phase 3.1. |
+| 2.5 | AC-24 | PASS | Perubahan pengiriman dan lokasi muncul di sesi lain tanpa refresh. UI juga memiliki polling cadangan. |
+| 2.5 | AC-25 | PASS | Marker dan timestamp GPS muncul pada detail Admin dengan akurasi ±8 m. |
+| 2.5 | AC-34 | PASS | SH-7 selesai muncul pada Riwayat Pengemudi dan Distribusi Admin. Isolasi akses tercakup SQL lokal. |
+| 2.5 | AC-43 | PARTIAL | Tracking berhenti saat tab tidak aktif dan setelah navigasi. Tes disposal listener lulus. Pengukuran penutupan channel live masih diperlukan. |
+
+### Kendala dan rekonsiliasi
+
+Ledger migrasi masih memerlukan pembandingan definisi dan metadata. Versi profiles dan dashboard berbeda dari versi lokal. Tiga migrasi alokasi, QR dan identitas fisik belum memiliki entri ledger tersendiri. Katalog 19 objek dan RLS 13 tabel telah diperiksa pada audit sebelumnya. Perubahan ledger memerlukan pembandingan definisi sebelum perbaikan metadata.
+
+### Phase 3.1 — Perangkat fisik ditunda
+
+Status DEFERRED. Kamera, GPS dan sensor fisik, performa GPU serta gestur viewer pada Galaxy A54 menunggu pengujian perangkat. Saat perangkat tersedia, catat versi Android dan APK, login tiga peran, uji penolakan serta pemberian ulang izin kamera dan lokasi, pindai label saat muat dan bongkar, kirim lokasi aktual dan cocokkan marker Admin, periksa viewer serta simpan PDF dan CSV. Rekam hasil tiap langkah.
+
+### Keputusan
+
+Dari 18 kriteria tersisa, 9 PASS dan 9 PARTIAL. Phase 2.7 masih PARTIAL. Alur pengiriman Web lintas tiga peran selesai. Verifikasi kamera dan GPS emulator ke alur live, status viewer, gangguan scan, pembersihan channel, serta rekonsiliasi ledger masih perlu diselesaikan. Phase 2.8 belum siap dimulai sampai verifikasi wajib nonfisik selesai. Phase 3.1 menampung pengujian fisik yang ditunda.

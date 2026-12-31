@@ -3,13 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/fleet_theme.dart';
 
 class Brand extends StatelessWidget {
-  const Brand({super.key});
+  const Brand({super.key, this.height = 26});
+
+  final double height;
 
   @override
   Widget build(BuildContext context) => Image.asset(
     'assets/images/fleetload-wordmark.png',
-    width: 142,
-    height: 27,
+    width: height * (142 / 27),
+    height: height,
     fit: BoxFit.contain,
     alignment: Alignment.centerLeft,
     semanticLabel: 'FleetLoad',
@@ -48,10 +50,10 @@ class FleetPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+    decoration: const BoxDecoration(
       color: FleetColors.surface,
-      border: Border.all(color: FleetColors.border),
       borderRadius: FleetRadius.panel,
+      boxShadow: FleetShadows.bento,
     ),
     child: Padding(padding: padding, child: child),
   );
@@ -68,25 +70,27 @@ class FleetStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (foreground, background) = switch (tone) {
-      StatusTone.neutral => (FleetColors.muted, FleetColors.alternate),
-      StatusTone.success => (const Color(0xFF285638), const Color(0xFFE9F2EA)),
-      StatusTone.warning => (const Color(0xFF694508), const Color(0xFFFAEFD9)),
+      StatusTone.neutral => (FleetColors.inkSoft, FleetColors.alternate),
+      StatusTone.success => (const Color(0xFF1F5132), const Color(0xFFE4F1E7)),
+      StatusTone.warning => (const Color(0xFF6B4204), const Color(0xFFFBF0D6)),
       StatusTone.error => (FleetColors.redDark, FleetColors.redWash),
     };
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: FleetRadius.control,
+        borderRadius: FleetRadius.pill,
         color: background,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: FleetSpace.sm,
-          vertical: FleetSpace.xs,
+          horizontal: 10,
+          vertical: 4,
         ),
         child: Text(
           label,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: foreground),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: foreground,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -101,13 +105,14 @@ class InlineNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isError ? FleetColors.error : FleetColors.green;
+    final accent = isError ? FleetColors.redDark : const Color(0xFF1F5132);
+    final bg = isError ? FleetColors.redWash : const Color(0xFFE4F1E7);
     return Semantics(
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: accent.withValues(alpha: .09),
-          border: Border(left: BorderSide(color: accent, width: 3)),
+          color: bg,
+          borderRadius: FleetRadius.control,
         ),
         child: Padding(
           padding: const EdgeInsets.all(FleetSpace.md),
@@ -119,7 +124,12 @@ class InlineNotice extends StatelessWidget {
                 color: accent,
               ),
               const SizedBox(width: FleetSpace.md),
-              Expanded(child: Text(message)),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: accent, fontWeight: FontWeight.w500),
+                ),
+              ),
             ],
           ),
         ),
@@ -161,8 +171,17 @@ class EmptyPanel extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: FleetColors.red, size: 26),
-        const SizedBox(height: FleetSpace.lg),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: FleetColors.redWash,
+            borderRadius: FleetRadius.control,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Icon(icon, color: FleetColors.red, size: 24),
+          ),
+        ),
+        const SizedBox(height: FleetSpace.md),
         Text(title, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: FleetSpace.xs),
         Text(description, style: const TextStyle(color: FleetColors.muted)),

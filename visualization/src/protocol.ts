@@ -309,7 +309,7 @@ export function emitHostEvent(event: Record<string, unknown>): void {
   if (typeof window === 'undefined') return;
   if (window.parent && window.parent !== window) {
     try {
-      window.parent.postMessage(envelope, '*');
+      window.parent.postMessage(JSON.stringify(envelope), window.location.origin);
     } catch {
       // Ignore cross-origin post failures when not embedded.
     }

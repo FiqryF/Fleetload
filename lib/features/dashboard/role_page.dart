@@ -8,13 +8,14 @@ import '../allocation/presentation/allocation_screen.dart';
 import '../allocation/presentation/driver_allocation_screen.dart';
 import '../auth/domain/profile.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../inventory/inventory_data.dart';
+import '../inventory/inventory_screen.dart';
 import '../loading/presentation/qr_loading_screen.dart';
 import '../loading/presentation/qr_scan_history_screen.dart';
+import '../reporting/report_workspace.dart';
 import '../shipments/shipment_workspace.dart';
 import '../visualization/viewer_screen.dart';
 import 'admin_home.dart';
-import '../inventory/inventory_data.dart';
-import '../inventory/inventory_screen.dart';
 import 'operations_home.dart';
 
 class RolePage extends ConsumerWidget {
@@ -33,6 +34,25 @@ class RolePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accountId = ref.watch(authControllerProvider).profile?.id;
     final wide = MediaQuery.sizeOf(context).width >= FleetSpace.desktop;
+    final isHome = tab.segment == 'beranda';
+    final isFullBleedMap =
+        !wide &&
+        accountId != null &&
+        ((role == UserRole.driver &&
+                (tab.segment == 'peta' || tab.segment == 'tugas')));
+
+    if (isFullBleedMap) {
+      return ShipmentWorkspace(
+        key: ValueKey((accountId, role, tab.segment, 'bleed')),
+        accountId: accountId,
+        role: role,
+        mode: tab.segment == 'peta'
+            ? ShipmentWorkspaceMode.map
+            : ShipmentWorkspaceMode.tasks,
+        fullBleed: true,
+      );
+    }
+
     final heading = Theme.of(context).textTheme;
     final title = switch ((role, tab.segment)) {
       (UserRole.warehouse, 'beranda') => 'Persiapan muatan',
@@ -42,30 +62,42 @@ class RolePage extends ConsumerWidget {
 
     return SingleChildScrollView(
       key: PageStorageKey((role, tab.segment)),
-      padding: EdgeInsets.symmetric(
-        horizontal: wide ? FleetSpace.xxl : FleetSpace.lg,
-        vertical: wide ? FleetSpace.xxl : FleetSpace.xl,
+      padding: EdgeInsets.fromLTRB(
+        wide ? FleetSpace.xxl : FleetSpace.lg,
+        wide ? FleetSpace.lg : FleetSpace.sm,
+        wide ? FleetSpace.xxl : FleetSpace.lg,
+        wide ? FleetSpace.xxl : FleetSpace.xl,
       ),
       child: ContentWidth(
-        child: (role, tab.segment) == (UserRole.admin, 'beranda')
-            ? AdminHome(accountId: accountId)
+        child: isHome
+            ? switch (role) {
+                UserRole.admin => AdminHome(accountId: accountId),
+                UserRole.warehouse => WarehouseHome(accountId: accountId),
+                UserRole.driver => DriverHome(accountId: accountId),
+              }
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    role.label,
-                    style: heading.labelMedium?.copyWith(
-                      color: FleetColors.redDark,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: wide
+                              ? heading.headlineLarge
+                              : heading.headlineMedium,
+                        ),
+                      ),
+                      Text(
+                        role.label,
+                        style: heading.labelMedium?.copyWith(
+                          color: FleetColors.redDark,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: FleetSpace.sm),
-                  Text(
-                    title,
-                    style: wide
-                        ? heading.headlineLarge
-                        : heading.headlineMedium,
-                  ),
-                  const SizedBox(height: FleetSpace.xl),
+                  const SizedBox(height: FleetSpace.lg),
                   _buildContent(accountId),
                 ],
               ),
@@ -74,6 +106,9 @@ class RolePage extends ConsumerWidget {
   }
 
   Widget _buildContent(String? accountId) => switch ((role, tab.segment)) {
+    (UserRole.admin, 'laporan') when accountId != null => ReportWorkspace(
+      accountId: accountId,
+    ),
     (UserRole.warehouse, 'beranda') => WarehouseHome(accountId: accountId),
     (UserRole.driver, 'beranda') => DriverHome(accountId: accountId),
     (UserRole.driver, 'muatan') when accountId != null =>

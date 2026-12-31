@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/fleet_theme.dart';
+import '../../../core/widgets/asset_catalog.dart';
+import '../../../core/widgets/bento_ui.dart';
 import '../../../core/widgets/dispatch_art.dart';
 import '../../../core/widgets/ui.dart';
 import 'auth_controller.dart';
@@ -36,19 +38,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: FleetColors.surface,
+    backgroundColor: FleetColors.background,
     appBar: AppBar(
-      toolbarHeight: 68,
+      toolbarHeight: 64,
+      backgroundColor: FleetColors.background,
       titleSpacing: 0,
       title: const Padding(
         padding: EdgeInsets.symmetric(horizontal: FleetSpace.lg),
         child: ContentWidth(
           child: Align(alignment: Alignment.centerLeft, child: Brand()),
         ),
-      ),
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1),
       ),
     ),
     body: SafeArea(
@@ -60,31 +59,31 @@ class _LoginScreenState extends State<LoginScreen> {
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
               horizontal: inset,
-              vertical: wide ? FleetSpace.section : FleetSpace.lg,
+              vertical: wide ? FleetSpace.xl : FleetSpace.md,
             ),
             child: ContentWidth(
               child: wide
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const Expanded(flex: 6, child: _LogisticsPanel()),
-                        const SizedBox(width: 64),
+                        const Expanded(flex: 6, child: _LogisticsHero()),
+                        const SizedBox(width: FleetSpace.xl),
                         Expanded(
                           flex: 4,
                           child: ContentWidth(
-                            maxWidth: 370,
+                            maxWidth: 420,
                             child: _formPanel(context),
                           ),
                         ),
                       ],
                     )
                   : ContentWidth(
-                      maxWidth: 540,
+                      maxWidth: 520,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const _LogisticsPanel(compact: true),
-                          const SizedBox(height: FleetSpace.xl),
+                          const _LogisticsHero(compact: true),
+                          const SizedBox(height: FleetSpace.lg),
                           _formPanel(context),
                         ],
                       ),
@@ -96,8 +95,9 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   );
 
-  Widget _formPanel(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
+  Widget _formPanel(BuildContext context) => FleetBentoTile(
+    padding: const EdgeInsets.all(FleetSpace.xl),
+    borderRadius: FleetRadius.hero,
     child: ListenableBuilder(
       listenable: widget.auth,
       builder: (context, child) => AutofillGroup(
@@ -109,9 +109,9 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Text(
                 'Masuk ke FleetLoad',
-                style: Theme.of(context).textTheme.headlineLarge,
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
-              const SizedBox(height: FleetSpace.sm),
+              const SizedBox(height: FleetSpace.xs),
               const Text(
                 'Gunakan akun operasional yang diberikan admin.',
                 style: TextStyle(color: FleetColors.muted),
@@ -171,16 +171,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? Duration.zero
                       : FleetMotion.standard,
                   child: widget.auth.busy
-                      ? const BusyIndicator()
-                      : const Row(
-                          key: ValueKey('submit-login'),
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('Masuk'),
-                            SizedBox(width: FleetSpace.sm),
-                            Icon(Icons.arrow_forward, size: 18),
-                          ],
-                        ),
+                      ? const BusyIndicator(color: Colors.white)
+                      : const Text('Masuk', key: ValueKey('submit-login')),
                 ),
               ),
             ],
@@ -191,55 +183,87 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
-class _LogisticsPanel extends StatelessWidget {
-  const _LogisticsPanel({this.compact = false});
+class _LogisticsHero extends StatelessWidget {
+  const _LogisticsHero({this.compact = false});
 
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: FleetRadius.hero,
-    child: ColoredBox(
-      color: FleetColors.ink,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!compact)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                FleetSpace.xxl,
-                FleetSpace.xxl,
-                FleetSpace.xxl,
-                FleetSpace.lg,
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ClipRRect(
+      borderRadius: FleetRadius.hero,
+      child: Container(
+        height: compact ? 200 : 500,
+        decoration: const BoxDecoration(
+          color: FleetColors.ink,
+          boxShadow: FleetShadows.bento,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              editorialPhotoAsset('dispatch_hub'),
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) =>
+                  const DispatchArt(alignment: Alignment(.50, .38)),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x551C1C1C),
+                    Color(0xBA1C1C1C),
+                    Color(0xF01C1C1C),
+                  ],
+                  stops: [0.0, 0.55, 1.0],
+                ),
               ),
+            ),
+            Padding(
+              padding: EdgeInsets.all(compact ? FleetSpace.lg : FleetSpace.xxl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   DecoratedBox(
                     decoration: const BoxDecoration(
                       color: FleetColors.redWash,
                       borderRadius: FleetRadius.control,
                     ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(FleetSpace.md),
-                      child: FleetEmblem(),
+                    child: Padding(
+                      padding: EdgeInsets.all(compact ? 8 : FleetSpace.md),
+                      child: FleetEmblem(width: compact ? 22 : 28),
                     ),
                   ),
-                  const SizedBox(height: FleetSpace.xl),
+                  SizedBox(height: compact ? FleetSpace.sm : FleetSpace.lg),
                   Text(
                     'Satu ruang untuk\noperasi logistik.',
-                    style: Theme.of(context).textTheme.displayMedium
+                    style: (compact ? text.headlineSmall : text.displayMedium)
                         ?.copyWith(color: Colors.white),
                   ),
+                  if (!compact) ...[
+                    const SizedBox(height: FleetSpace.sm),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Text(
+                        'Alokasi muatan 3D, verifikasi QR gudang, dan pantauan distribusi armada dalam satu alur kerja.',
+                        style: text.bodyLarge?.copyWith(
+                          color: const Color(0xFFEAE7E1),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-          AspectRatio(
-            aspectRatio: compact ? 2.15 : 1.68,
-            child: const DispatchArt(alignment: Alignment(.50, .38)),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

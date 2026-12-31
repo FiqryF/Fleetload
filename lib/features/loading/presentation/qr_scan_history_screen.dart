@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/fleet_theme.dart';
+import '../../../core/widgets/bento_ui.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/profile.dart';
 import '../data/loading_repository.dart';
@@ -46,10 +47,10 @@ class _QrScanHistoryScreenState extends ConsumerState<QrScanHistoryScreen> {
               ('load', 'Muat'),
               ('unload', 'Bongkar'),
             ])
-              ChoiceChip(
-                label: Text(label),
+              FleetFilterPill(
+                label: label,
                 selected: _filter == key,
-                onSelected: (_) => setState(() => _filter = key),
+                onTap: () => setState(() => _filter = key),
               ),
           ],
         ),

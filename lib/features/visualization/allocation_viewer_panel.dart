@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/fleet_theme.dart';
 import '../../core/storage/account_cache.dart';
+import '../../core/widgets/bento_ui.dart';
 import '../../core/widgets/ui.dart';
 import '../allocation/domain/allocation_models.dart';
 import '../allocation/domain/allocation_viewer_contract.dart';
@@ -11,11 +12,6 @@ import 'viewer_bridge.dart';
 import 'viewer_surface.dart';
 
 /// Production interactive 3D viewer powered by Blender GLB models and Three.js.
-///
-/// - When [allocation] is provided: renders the exact computed allocation
-///   coordinates, orientations, and loading sequence (`loading_order`).
-/// - When [allocation] is null: showcase mode displaying any of the 6 FleetLoad
-///   truck GLB models (explicitly labeled with no fake cargo geometry).
 class AllocationViewerPanel extends ConsumerStatefulWidget {
   const AllocationViewerPanel({
     super.key,
@@ -36,8 +32,6 @@ class AllocationViewerPanel extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onPlacementSelected;
   final bool readOnly;
   final bool showVehicleSwitcher;
-
-  /// Optional injected command bus used by automated widget tests.
   final ViewerCommandBus? busOverride;
 
   @override
@@ -301,77 +295,94 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
 
     final viewport = ClipRRect(
       borderRadius: FleetRadius.hero,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: FleetColors.alternate,
-          border: Border.all(color: FleetColors.border),
-          borderRadius: FleetRadius.hero,
+      child: Container(
+        height: wide ? 450 : 300,
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: FleetColors.ink,
+          boxShadow: FleetShadows.bento,
         ),
-        child: SizedBox(
-          height: wide ? 440 : 320,
-          width: double.infinity,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ViewerSurface(bus: _bus, onEvent: _onEvent),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ViewerSurface(bus: _bus, onEvent: _onEvent),
+            ),
+            Positioned(
+              right: 12,
+              top: 12,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _ViewportIconAction(
+                    tooltip: 'Reset kamera',
+                    icon: Icons.center_focus_strong_outlined,
+                    onPressed: () => _setCamera('reset'),
+                  ),
+                  const SizedBox(width: 6),
+                  _ViewportIconAction(
+                    tooltip: 'Layar penuh',
+                    icon: Icons.fullscreen,
+                    onPressed: _openFullscreen,
+                  ),
+                ],
               ),
-              if (_loadingModel && _viewerError == null)
-                const Positioned(
-                  left: 12,
-                  bottom: 12,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: FleetColors.ink,
-                      borderRadius: FleetRadius.control,
+            ),
+            if (_loadingModel && _viewerError == null)
+              const Positioned(
+                left: 12,
+                bottom: 12,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xE61C1C1C),
+                    borderRadius: FleetRadius.pill,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: FleetSpace.sm,
-                        vertical: FleetSpace.xs,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox.square(
-                            dimension: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
                           ),
-                          SizedBox(width: FleetSpace.sm),
-                          Text(
-                            'Memuat model GLB…',
-                            style: TextStyle(color: Colors.white, fontSize: 12),
-                          ),
-                        ],
-                      ),
+                        ),
+                        SizedBox(width: FleetSpace.sm),
+                        Text(
+                          'Memuat model GLB…',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              if (alloc == null && !_loadingModel && _viewerError == null)
-                const Positioned(
-                  left: 12,
-                  top: 12,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color(0xD81C1C1C),
-                      borderRadius: FleetRadius.control,
+              ),
+            if (alloc == null && !_loadingModel && _viewerError == null)
+              const Positioned(
+                left: 12,
+                top: 12,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xD81C1C1C),
+                    borderRadius: FleetRadius.pill,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: FleetSpace.sm,
-                        vertical: FleetSpace.xs,
-                      ),
-                      child: Text(
-                        'Kompartemen kosong — belum ada muatan dialokasikan',
-                        style: TextStyle(color: Colors.white, fontSize: 11),
-                      ),
+                    child: Text(
+                      'Kompartemen kosong, belum ada muatan',
+                      style: TextStyle(color: Colors.white, fontSize: 11),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -379,78 +390,45 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Top mode & utility bar
         Wrap(
           spacing: FleetSpace.sm,
           runSpacing: FleetSpace.sm,
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Wrap(
-              spacing: FleetSpace.xs,
-              children: [
-                ChoiceChip(
-                  label: const Text('Cutaway'),
-                  selected: _mode == 'cutaway',
-                  onSelected: (_) => _setMode('cutaway'),
+            FleetSegmentedControl<String>(
+              selected: _mode,
+              onChanged: _setMode,
+              options: const [
+                (
+                  value: 'cutaway',
+                  label: 'Cutaway',
+                  icon: Icons.layers_outlined,
                 ),
-                ChoiceChip(
-                  label: const Text('Eksterior'),
-                  selected: _mode == 'exterior',
-                  onSelected: (_) => _setMode('exterior'),
+                (
+                  value: 'exterior',
+                  label: 'Eksterior',
+                  icon: Icons.local_shipping_outlined,
                 ),
               ],
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Reset kamera',
-                  onPressed: () => _setCamera('reset'),
-                  icon: const Icon(Icons.center_focus_strong_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Layar penuh',
-                  onPressed: _openFullscreen,
-                  icon: const Icon(Icons.fullscreen),
-                ),
-              ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (key, label) in _cameraLabels) ...[
+                    FleetFilterPill(
+                      label: label,
+                      selected: _preset == key,
+                      onTap: () => _setCamera(key),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
-        const SizedBox(height: FleetSpace.sm),
-        // Camera presets
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (key, label) in _cameraLabels) ...[
-                Semantics(
-                  selected: _preset == key,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: _preset == key
-                          ? FleetColors.redWash
-                          : FleetColors.surface,
-                      side: BorderSide(
-                        color: _preset == key
-                            ? FleetColors.red
-                            : FleetColors.border,
-                      ),
-                      foregroundColor: _preset == key
-                          ? FleetColors.redDark
-                          : FleetColors.ink,
-                    ),
-                    onPressed: () => _setCamera(key),
-                    child: Text(label),
-                  ),
-                ),
-                const SizedBox(width: FleetSpace.xs),
-              ],
-            ],
-          ),
-        ),
-        // Vehicle switcher ONLY in standalone showcase mode
         if (alloc == null && widget.showVehicleSwitcher) ...[
           const SizedBox(height: FleetSpace.md),
           Text(
@@ -463,142 +441,136 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
             child: Row(
               children: [
                 for (final entry in kVehicleModelManifest.values) ...[
-                  ChoiceChip(
-                    label: Text(entry.displayName),
+                  FleetFilterPill(
+                    label: entry.displayName,
                     selected: _vehicleType == entry.vehicleType,
-                    onSelected: (_) =>
-                        _selectVehicleShowcase(entry.vehicleType),
+                    onTap: () => _selectVehicleShowcase(entry.vehicleType),
                   ),
-                  const SizedBox(width: FleetSpace.xs),
+                  const SizedBox(width: 6),
                 ],
               ],
             ),
           ),
         ],
-        // Playback controls for actual allocated cargo
         if (hasCargo) ...[
           const SizedBox(height: FleetSpace.md),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: FleetColors.ink,
-              borderRadius: FleetRadius.panel,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(FleetSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: FleetSpace.sm,
-                    runSpacing: FleetSpace.sm,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Wrap(
-                        spacing: FleetSpace.xs,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Muat'),
-                            selected: _playbackMode != 'unloading',
-                            onSelected: (_) => _playback('playLoading'),
-                          ),
-                          ChoiceChip(
-                            label: const Text('Bongkar'),
-                            selected: _playbackMode == 'unloading',
-                            onSelected: (_) => _playback('playUnloading'),
-                          ),
-                        ],
+          FleetBentoTile(
+            color: FleetColors.ink,
+            padding: const EdgeInsets.all(FleetSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: FleetSpace.sm,
+                  runSpacing: FleetSpace.sm,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FleetSegmentedControl<String>(
+                      dark: true,
+                      selected: _playbackMode == 'unloading'
+                          ? 'unloading'
+                          : 'loading',
+                      onChanged: (mode) => _playback(
+                        mode == 'unloading' ? 'playUnloading' : 'playLoading',
                       ),
-                      Text(
-                        'Langkah $_currentStep / $_totalSteps',
-                        style: text.labelMedium?.copyWith(
-                          color: FleetColors.warm,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                      options: const [
+                        (value: 'loading', label: 'Muat', icon: null),
+                        (value: 'unloading', label: 'Bongkar', icon: null),
+                      ],
+                    ),
+                    Text(
+                      'Langkah $_currentStep / $_totalSteps',
+                      style: text.labelMedium?.copyWith(
+                        color: FleetColors.warm,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: FleetSpace.sm),
-                  Wrap(
-                    spacing: FleetSpace.xs,
-                    runSpacing: FleetSpace.xs,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Ulangi animasi',
-                            color: Colors.white,
-                            onPressed: () => _playback('restart'),
-                            icon: const Icon(Icons.replay),
-                          ),
-                          IconButton(
-                            tooltip: 'Langkah sebelumnya',
-                            color: Colors.white,
-                            onPressed: () => _playback('prevStep'),
-                            icon: const Icon(Icons.skip_previous),
-                          ),
-                          IconButton.filled(
-                            tooltip: _playbackStatus == 'playing'
-                                ? 'Jeda'
-                                : 'Putar',
-                            style: IconButton.styleFrom(
-                              backgroundColor: FleetColors.red,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () {
-                              if (_playbackStatus == 'playing') {
-                                _playback('pause');
-                              } else if (_playbackStatus == 'paused') {
-                                _playback('resume');
-                              } else {
-                                _playback(
-                                  _playbackMode == 'unloading'
-                                      ? 'playUnloading'
-                                      : 'playLoading',
-                                );
-                              }
-                            },
-                            icon: Icon(
-                              _playbackStatus == 'playing'
-                                  ? Icons.pause
-                                  : Icons.play_arrow,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Langkah berikutnya',
-                            color: Colors.white,
-                            onPressed: () => _playback('nextStep'),
-                            icon: const Icon(Icons.skip_next),
-                          ),
-                        ],
-                      ),
-                      Wrap(
-                        spacing: FleetSpace.xs,
-                        children: [
-                          for (final s in _speeds)
-                            ChoiceChip(
-                              label: Text('${s == 0.5 ? '0.5' : s.toInt()}x'),
-                              selected: _speed == s,
-                              onSelected: (_) =>
-                                  _playback('setSpeed', speed: s),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  if (_totalSteps > 0) ...[
-                    const SizedBox(height: FleetSpace.xs),
-                    LinearProgressIndicator(
-                      value: (_currentStep / _totalSteps).clamp(0.0, 1.0),
-                      color: FleetColors.red,
-                      backgroundColor: Colors.white24,
                     ),
                   ],
+                ),
+                const SizedBox(height: FleetSpace.sm),
+                Wrap(
+                  spacing: FleetSpace.xs,
+                  runSpacing: FleetSpace.xs,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Ulangi animasi',
+                          color: Colors.white,
+                          onPressed: () => _playback('restart'),
+                          icon: const Icon(Icons.replay),
+                        ),
+                        IconButton(
+                          tooltip: 'Langkah sebelumnya',
+                          color: Colors.white,
+                          onPressed: () => _playback('prevStep'),
+                          icon: const Icon(Icons.skip_previous),
+                        ),
+                        IconButton.filled(
+                          tooltip: _playbackStatus == 'playing'
+                              ? 'Jeda'
+                              : 'Putar',
+                          style: IconButton.styleFrom(
+                            backgroundColor: FleetColors.red,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(44, 44),
+                          ),
+                          onPressed: () {
+                            if (_playbackStatus == 'playing') {
+                              _playback('pause');
+                            } else if (_playbackStatus == 'paused') {
+                              _playback('resume');
+                            } else {
+                              _playback(
+                                _playbackMode == 'unloading'
+                                    ? 'playUnloading'
+                                    : 'playLoading',
+                              );
+                            }
+                          },
+                          icon: Icon(
+                            _playbackStatus == 'playing'
+                                ? Icons.pause
+                                : Icons.play_arrow,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Langkah berikutnya',
+                          color: Colors.white,
+                          onPressed: () => _playback('nextStep'),
+                          icon: const Icon(Icons.skip_next),
+                        ),
+                      ],
+                    ),
+                    FleetSegmentedControl<num>(
+                      dark: true,
+                      selected: _speed,
+                      onChanged: (s) => _playback('setSpeed', speed: s),
+                      options: [
+                        for (final s in _speeds)
+                          (
+                            value: s,
+                            label: '${s == 0.5 ? '0.5' : s.toInt()}x',
+                            icon: null,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (_totalSteps > 0) ...[
+                  const SizedBox(height: FleetSpace.sm),
+                  FleetProgressTrack(
+                    value: (_currentStep / _totalSteps).clamp(0.0, 1.0),
+                    dark: true,
+                    color: FleetColors.red,
+                    height: 6,
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ],
@@ -630,7 +602,7 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     viewport,
-                    const SizedBox(height: FleetSpace.sm),
+                    const SizedBox(height: FleetSpace.md),
                     controls,
                   ],
                 ),
@@ -641,7 +613,7 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
           )
         else ...[
           viewport,
-          const SizedBox(height: FleetSpace.sm),
+          const SizedBox(height: FleetSpace.md),
           controls,
           if (inspector != null) ...[
             const SizedBox(height: FleetSpace.md),
@@ -649,6 +621,31 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
           ],
         ],
       ],
+    );
+  }
+}
+
+class _ViewportIconAction extends StatelessWidget {
+  const _ViewportIconAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xCC1C1C1C),
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18, color: Colors.white),
+      ),
     );
   }
 }
@@ -662,18 +659,15 @@ class _CargoInspectorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return FleetPanel(
-      padding: const EdgeInsets.all(FleetSpace.md),
+    return FleetBentoTile(
+      padding: const EdgeInsets.all(FleetSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  unit.cargoName,
-                  style: text.titleMedium,
-                ),
+                child: Text(unit.cargoName, style: text.titleMedium),
               ),
               IconButton(
                 tooltip: 'Batalkan pilihan muatan',
@@ -703,7 +697,7 @@ class _CargoInspectorCard extends StatelessWidget {
             'Orientasi: ${unit.orientation.code} · Berat: ${quantityText(unit.weightKg)} kg',
             style: text.bodySmall,
           ),
-          const SizedBox(height: FleetSpace.xs),
+          const SizedBox(height: FleetSpace.sm),
           Wrap(
             spacing: FleetSpace.xs,
             runSpacing: FleetSpace.xs,

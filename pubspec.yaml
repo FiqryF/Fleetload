@@ -43,6 +43,7 @@ flutter:
     - assets/images/dispatch-night.jpg
     - assets/images/fleetload-wordmark.png
     - assets/images/fleetload-emblem.png
+    - assets/images/photos/
     - assets/models/trucks/
     - assets/models/cargo/
     - assets/images/3d/vehicles/

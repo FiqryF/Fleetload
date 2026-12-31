@@ -498,7 +498,7 @@ function createViewer() {
   }
 
   function onMessage(event: MessageEvent): void {
-    if (window.parent !== window && event.source !== window.parent) return;
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
     handle(event.data);
   }
 

@@ -88,41 +88,59 @@ class _RecordCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: FleetColors.surface,
-    shape: const RoundedRectangleBorder(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: FleetColors.surface,
       borderRadius: FleetRadius.panel,
-      side: BorderSide(color: FleetColors.border),
+      boxShadow: FleetShadows.bento,
     ),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(FleetSpace.lg),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: FleetColors.red, size: 22),
-            const SizedBox(width: FleetSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: FleetSpace.xs),
-                  Text(
-                    detail,
-                    style: const TextStyle(color: FleetColors.muted),
-                  ),
-                  if (status case final state?) ...[
-                    const SizedBox(height: FleetSpace.sm),
-                    state,
-                  ],
-                ],
+    child: Material(
+      color: Colors.transparent,
+      borderRadius: FleetRadius.panel,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(FleetSpace.lg),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: FleetColors.redWash,
+                  borderRadius: FleetRadius.control,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(icon, color: FleetColors.red, size: 20),
+                ),
               ),
-            ),
-            if (onTap != null) const Icon(Icons.arrow_forward, size: 18),
-          ],
+              const SizedBox(width: FleetSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: FleetSpace.xs),
+                    Text(
+                      detail,
+                      style: const TextStyle(color: FleetColors.muted),
+                    ),
+                    if (status case final state?) ...[
+                      const SizedBox(height: FleetSpace.sm),
+                      state,
+                    ],
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: FleetColors.muted,
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -146,12 +164,18 @@ class FleetMetricCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: FleetColors.muted,
+          ),
+        ),
         const SizedBox(height: FleetSpace.sm),
         Text(
           value,
-          style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
         if (detail case final description?)
           Text(description, style: const TextStyle(color: FleetColors.muted)),

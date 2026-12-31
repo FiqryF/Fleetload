@@ -19,56 +19,63 @@ class CatalogHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final description = Padding(
-      padding: const EdgeInsets.all(FleetSpace.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: text.headlineSmall?.copyWith(
-              color: dark ? Colors.white : FleetColors.ink,
-            ),
-          ),
-          const SizedBox(height: FleetSpace.sm),
-          Text(
-            detail,
-            style: text.bodyMedium?.copyWith(
-              color: dark ? FleetColors.warm : FleetColors.redDark,
-            ),
-          ),
-        ],
-      ),
-    );
     return ClipRRect(
       borderRadius: FleetRadius.hero,
-      child: ColoredBox(
-        color: dark ? FleetColors.ink : FleetColors.redWash,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            if (box.maxWidth >= 650) {
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 4, child: description),
-                    Expanded(
-                      flex: 6,
-                      child: SizedBox(height: 224, child: artwork),
-                    ),
-                  ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 136),
+        decoration: BoxDecoration(
+          color: dark ? FleetColors.ink : FleetColors.redDark,
+          boxShadow: FleetShadows.bento,
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(child: artwork),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: dark
+                        ? const [
+                            Color(0xEB1C1C1C),
+                            Color(0xBA1C1C1C),
+                            Color(0x3D1C1C1C),
+                          ]
+                        : const [
+                            Color(0xEB76241F),
+                            Color(0xB876241F),
+                            Color(0x331C1C1C),
+                          ],
+                    stops: const [0.0, 0.56, 1.0],
+                  ),
                 ),
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AspectRatio(aspectRatio: 2.35, child: artwork),
-                description,
-              ],
-            );
-          },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(FleetSpace.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: text.headlineSmall?.copyWith(color: Colors.white),
+                  ),
+                  const SizedBox(height: FleetSpace.xs),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Text(
+                      detail,
+                      style: text.bodyMedium?.copyWith(
+                        color: const Color(0xFFF3ECE8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

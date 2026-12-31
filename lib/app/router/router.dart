@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/ui.dart';
+import '../theme/fleet_theme.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/role_shell.dart';
@@ -38,8 +39,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: rolePath(entry.key, tab.segment),
             builder: (context, _) => Scaffold(
+              backgroundColor: FleetColors.background,
               appBar: AppBar(
-                title: const Brand(),
+                backgroundColor: FleetColors.background,
+                title: const Brand(height: 24),
                 leading: BackButton(
                   onPressed: () {
                     if (context.canPop()) {

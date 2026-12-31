@@ -4,10 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/asset_catalog.dart';
-import '../../core/widgets/dispatch_art.dart';
-import '../../core/widgets/ui.dart';
+import '../../core/widgets/bento_ui.dart';
 import '../auth/domain/profile.dart';
-import 'inventory_overview.dart';
+import 'operational_dashboard.dart';
 
 class WarehouseHome extends StatelessWidget {
   const WarehouseHome({super.key, required this.accountId});
@@ -16,97 +15,94 @@ class WarehouseHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final overview = ClipRRect(
-      borderRadius: FleetRadius.hero,
-      child: ColoredBox(
-        color: FleetColors.redWash,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final copy = Padding(
-              padding: const EdgeInsets.all(FleetSpace.xl),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Kesiapan gudang', style: text.headlineSmall),
-                  const SizedBox(height: FleetSpace.sm),
-                  InventoryOverview(
-                    accountId: accountId,
-                    role: UserRole.warehouse,
-                  ),
-                  const SizedBox(height: FleetSpace.md),
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        context.push(rolePath(UserRole.warehouse, 'armada')),
-                    icon: const Icon(Icons.local_shipping_outlined),
-                    label: const Text('Lihat armada'),
-                  ),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FleetPhotoHero(
+          photoKey: 'warehouse_dock',
+          label: 'Petugas Gudang',
+          title: 'Persiapan muatan',
+          subtitle:
+              'Siapkan inventaris barang, tinjau susunan 3D, dan verifikasi QR di dermaga.',
+          minHeight: 182,
+          actions: [
+            FilledButton.icon(
+              onPressed: () => context.go(rolePath(UserRole.warehouse, 'loading')),
+              icon: const Icon(Icons.qr_code_scanner_outlined, size: 18),
+              label: const Text('Buka QR Loading'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  context.push(rolePath(UserRole.warehouse, 'armada')),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.14),
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white38),
               ),
-            );
-            final art = Image.asset(
-              environmentAsset('warehouse'),
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) =>
-                  const LogisticsArtwork(alignment: Alignment(-.6, .42)),
-            );
-            if (box.maxWidth >= 650) {
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 4, child: copy),
-                    Expanded(flex: 5, child: SizedBox(height: 218, child: art)),
+              icon: const Icon(Icons.local_shipping_outlined, size: 18),
+              label: const Text('Lihat armada'),
+            ),
+          ],
+        ),
+        const SizedBox(height: FleetSpace.lg),
+        OperationalDashboard(accountId: accountId, role: UserRole.warehouse),
+        const SizedBox(height: FleetSpace.xl),
+        Text('Urutan kerja gudang', style: text.titleLarge),
+        const SizedBox(height: FleetSpace.md),
+        LayoutBuilder(
+          builder: (context, box) {
+            final steps = [
+              const _WorkflowStep(
+                number: '01',
+                label: 'Siapkan muatan',
+                detail: 'Inventaris barang & kode QR',
+                segment: 'muatan',
+                icon: Icons.inventory_2_outlined,
+              ),
+              const _WorkflowStep(
+                number: '02',
+                label: 'Tinjau alokasi 3D',
+                detail: 'Pratinjau susunan kotak',
+                segment: 'alokasi',
+                icon: Icons.view_in_ar_outlined,
+                featured: true,
+              ),
+              const _WorkflowStep(
+                number: '03',
+                label: 'Verifikasi loading',
+                detail: 'Pemeriksaan QR berurutan',
+                segment: 'loading',
+                icon: Icons.qr_code_scanner_outlined,
+              ),
+            ];
+            if (box.maxWidth >= 760) {
+              return Row(
+                children: [
+                  for (var i = 0; i < steps.length; i++) ...[
+                    if (i > 0) const SizedBox(width: FleetSpace.md),
+                    Expanded(child: steps[i]),
                   ],
-                ),
+                ],
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(height: 118, child: art),
-                copy,
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0) const SizedBox(height: FleetSpace.sm),
+                  steps[i],
+                ],
               ],
             );
           },
         ),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        overview,
-        const SizedBox(height: FleetSpace.xl),
-        Text('Urutan kerja gudang', style: text.titleLarge),
-        const SizedBox(height: FleetSpace.md),
-        const _WorkflowStep(
-          number: 1,
-          label: 'Siapkan muatan',
-          detail: 'Inventaris barang',
-          segment: 'muatan',
-        ),
         const SizedBox(height: FleetSpace.sm),
-        const _WorkflowStep(
-          number: 2,
-          label: 'Tinjau alokasi 3D',
-          detail: 'Pratinjau susunan kotak',
-          segment: 'alokasi',
-          featured: true,
-        ),
-        const SizedBox(height: FleetSpace.sm),
-        const _WorkflowStep(
-          number: 3,
-          label: 'Verifikasi loading',
-          detail: 'Pemeriksaan QR',
-          segment: 'loading',
-        ),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: () =>
                 context.push(rolePath(UserRole.warehouse, 'pengiriman')),
-            icon: const Icon(Icons.route_outlined),
+            icon: const Icon(Icons.route_outlined, size: 18),
             label: const Text('Lihat pengiriman'),
           ),
         ),
@@ -121,53 +117,56 @@ class _WorkflowStep extends StatelessWidget {
     required this.label,
     required this.detail,
     required this.segment,
+    required this.icon,
     this.featured = false,
   });
 
-  final int number;
+  final String number;
   final String label;
   final String detail;
   final String segment;
+  final IconData icon;
   final bool featured;
 
   @override
   Widget build(BuildContext context) {
     final foreground = featured ? Colors.white : FleetColors.ink;
+    final subColor = featured ? FleetColors.redWash : FleetColors.muted;
     final text = Theme.of(context).textTheme;
-    return Material(
+    return FleetBentoTile(
       color: featured ? FleetColors.redDark : FleetColors.surface,
-      borderRadius: FleetRadius.panel,
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: FleetSpace.lg,
-          vertical: FleetSpace.xs,
-        ),
-        textColor: foreground,
-        iconColor: foreground,
-        onTap: () => context.go(rolePath(UserRole.warehouse, segment)),
-        leading: ExcludeSemantics(
-          child: SizedBox(
-            width: 26,
-            child: Text(
-              '$number',
-              style: text.titleLarge?.copyWith(
-                color: featured ? FleetColors.warm : FleetColors.redDark,
+      onTap: () => context.go(rolePath(UserRole.warehouse, segment)),
+      padding: const EdgeInsets.all(FleetSpace.lg),
+      child: Row(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: featured ? Colors.white12 : FleetColors.redWash,
+              borderRadius: FleetRadius.control,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Text(
+                number,
+                style: text.labelLarge?.copyWith(
+                  color: featured ? Colors.white : FleetColors.redDark,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
-        ),
-        title: Text(
-          label,
-          style: text.titleMedium?.copyWith(color: foreground),
-        ),
-        subtitle: Text(
-          detail,
-          style: text.bodySmall?.copyWith(
-            color: featured ? FleetColors.redWash : FleetColors.muted,
+          const SizedBox(width: FleetSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: text.titleMedium?.copyWith(color: foreground)),
+                Text(detail, style: text.bodySmall?.copyWith(color: subColor)),
+              ],
+            ),
           ),
-        ),
-        trailing: const Icon(Icons.arrow_outward, size: 18),
+          Icon(icon, size: 20, color: subColor),
+        ],
       ),
     );
   }
@@ -179,116 +178,112 @@ class DriverHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ClipRRect(
-          borderRadius: FleetRadius.hero,
-          child: ColoredBox(
-            color: FleetColors.ink,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final details = Padding(
-                  padding: const EdgeInsets.all(FleetSpace.xl),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tugas pengiriman',
-                        style: text.headlineSmall?.copyWith(
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: FleetSpace.sm),
-                      InventoryOverview(
-                        accountId: accountId,
-                        role: UserRole.driver,
-                        dark: true,
-                      ),
-                      const SizedBox(height: FleetSpace.lg),
-                      FilledButton.icon(
-                        onPressed: () =>
-                            context.push(rolePath(UserRole.driver, 'armada')),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: FleetColors.redWash,
-                          foregroundColor: FleetColors.redDark,
-                        ),
-                        icon: const Icon(
-                          Icons.local_shipping_outlined,
-                          size: 18,
-                        ),
-                        label: const Text('Lihat armada saya'),
-                      ),
-                    ],
-                  ),
-                );
-                const art = DispatchArt(alignment: Alignment(.6, .4));
-                if (box.maxWidth >= 650) {
-                  return IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Expanded(
-                          flex: 6,
-                          child: SizedBox(height: 240, child: art),
-                        ),
-                        Expanded(flex: 4, child: details),
-                      ],
-                    ),
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const AspectRatio(aspectRatio: 2.25, child: art),
-                    details,
-                  ],
-                );
-              },
+        FleetPhotoHero(
+          photoKey: 'freight_highway',
+          label: 'Pengemudi',
+          title: 'Perjalanan saya',
+          subtitle:
+              'Cek muatan terkonfirmasi, rute pengiriman, dan progres bongkar.',
+          minHeight: 182,
+          actions: [
+            FilledButton.icon(
+              onPressed: () =>
+                  context.push(rolePath(UserRole.driver, 'armada')),
+              icon: const Icon(Icons.local_shipping_outlined, size: 18),
+              label: const Text('Lihat armada saya'),
             ),
-          ),
+          ],
         ),
-        const SizedBox(height: FleetSpace.xl),
-        const _JourneyLink(
-          segment: 'muatan',
-          title: 'Muatan saya',
-          detail: 'Periksa muatan yang ditugaskan',
-          icon: Icons.view_in_ar_outlined,
+        const SizedBox(height: FleetSpace.lg),
+        OperationalDashboard(accountId: accountId, role: UserRole.driver),
+        const SizedBox(height: FleetSpace.lg),
+        LayoutBuilder(
+          builder: (context, box) {
+            final cargoTile = _DriverQuickTile(
+              title: 'Muatan saya',
+              detail: 'Periksa susunan & urutan muat 3D',
+              icon: Icons.view_in_ar_outlined,
+              asset: vehicleCatalogAsset('box_truck'),
+              onTap: () => context.go(rolePath(UserRole.driver, 'muatan')),
+            );
+            final mapTile = _DriverQuickTile(
+              title: 'Peta pengiriman',
+              detail: 'Pantau rute dan posisi GPS',
+              icon: Icons.map_outlined,
+              asset: environmentAsset('loading_dock'),
+              onTap: () => context.go(rolePath(UserRole.driver, 'peta')),
+            );
+            if (box.maxWidth >= 680) {
+              return Row(
+                children: [
+                  Expanded(child: cargoTile),
+                  const SizedBox(width: FleetSpace.md),
+                  Expanded(child: mapTile),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                cargoTile,
+                const SizedBox(height: FleetSpace.sm),
+                mapTile,
+              ],
+            );
+          },
         ),
-        const Divider(height: 1),
-        const _JourneyLink(
-          segment: 'peta',
-          title: 'Peta pengiriman',
-          detail: 'Akses modul rute perjalanan',
-          icon: Icons.map_outlined,
-        ),
-        const Divider(height: 1),
       ],
     );
   }
 }
 
-class _JourneyLink extends StatelessWidget {
-  const _JourneyLink({
-    required this.segment,
+class _DriverQuickTile extends StatelessWidget {
+  const _DriverQuickTile({
     required this.title,
     required this.detail,
     required this.icon,
+    required this.asset,
+    required this.onTap,
   });
-  final String segment;
+
   final String title;
   final String detail;
   final IconData icon;
+  final String asset;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: Icon(icon, color: FleetColors.red),
-    trailing: const Icon(Icons.arrow_forward, size: 18),
-    title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    subtitle: Text(detail, style: const TextStyle(color: FleetColors.muted)),
-    onTap: () => context.go(rolePath(UserRole.driver, segment)),
-  );
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return FleetBentoTile(
+      onTap: onTap,
+      padding: const EdgeInsets.all(FleetSpace.md),
+      child: Row(
+        children: [
+          CatalogThumbnail(
+            assetPath: asset,
+            fallbackIcon: icon,
+            width: 72,
+            height: 54,
+          ),
+          const SizedBox(width: FleetSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleMedium),
+                Text(
+                  detail,
+                  style: text.bodySmall?.copyWith(color: FleetColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, size: 20, color: FleetColors.muted),
+        ],
+      ),
+    );
+  }
 }
