@@ -376,6 +376,94 @@ class FleetFilterPill extends StatelessWidget {
   }
 }
 
+class FleetQuickAccessTile extends StatelessWidget {
+  const FleetQuickAccessTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+    this.minHeight = 72,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return FleetBentoTile(
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: FleetRadius.panel,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Color(0x1AA52D26),
+                Color(0x08A52D26),
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.42, 0.85],
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: FleetSpace.md,
+                vertical: 12,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: FleetColors.red, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: FleetColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: FleetColors.muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Gradient presets aligned with FleetLoad's industrial palette.
 abstract final class FleetMetricGradients {
   static const red = <Color>[Color(0xFFC23B32), Color(0xFF76241F)];
@@ -433,40 +521,50 @@ class FleetMetricSlab extends StatelessWidget {
     return FleetBentoTile(
       color: bg,
       padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, bounds) {
-          final columns = bounds.maxWidth >= 680
-              ? (items.length <= 4 ? items.length : 4)
-              : 2;
-          final rows = (items.length / columns).ceil();
-          return Column(
-            children: [
-              for (var r = 0; r < rows; r++) ...[
-                if (r > 0) Divider(height: 1, color: dividerColor),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var c = 0; c < columns; c++) ...[
-                        if (c > 0) VerticalDivider(width: 1, color: dividerColor),
-                        Expanded(
-                          child: (r * columns + c) < items.length
-                              ? _MetricCell(
-                                  item: items[r * columns + c],
+      child: ClipRRect(
+        borderRadius: FleetRadius.panel,
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final columns = bounds.maxWidth >= 680
+                ? (items.length <= 4 ? items.length : 4)
+                : 2;
+            final rows = (items.length / columns).ceil();
+            return Column(
+              children: [
+                for (var r = 0; r < rows; r++) ...[
+                  if (r > 0) Divider(height: 1, color: dividerColor),
+                  Builder(
+                    builder: (_) {
+                      final start = r * columns;
+                      final end = math.min(start + columns, items.length);
+                      final rowItems = items.sublist(start, end);
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var c = 0; c < rowItems.length; c++) ...[
+                              if (c > 0)
+                                VerticalDivider(width: 1, color: dividerColor),
+                              Expanded(
+                                child: _MetricCell(
+                                  item: rowItems[c],
                                   valueColor: valueColor,
                                   labelColor: labelColor,
+                                  dark: dark,
                                   text: text,
-                                )
-                              : const SizedBox.shrink(),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ],
+                      );
+                    },
                   ),
-                ),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -477,16 +575,23 @@ class _MetricCell extends StatelessWidget {
     required this.item,
     required this.valueColor,
     required this.labelColor,
+    required this.dark,
     required this.text,
   });
 
   final FleetMetricItem item;
   final Color valueColor;
   final Color labelColor;
+  final bool dark;
   final TextTheme text;
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = dark ? FleetColors.warm : FleetColors.red;
+    final gradientColors = dark
+        ? const <Color>[Color(0x38A52D26), Color(0x12A52D26), Colors.transparent]
+        : const <Color>[Color(0x1AA52D26), Color(0x08A52D26), Colors.transparent];
+
     final textCol = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -510,41 +615,31 @@ class _MetricCell extends StatelessWidget {
       ],
     );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: FleetSpace.md,
-        vertical: 14,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: gradientColors,
+          stops: const [0.0, 0.42, 0.82],
+        ),
       ),
-      child: item.icon == null
-          ? textCol
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.all(Radius.circular(12)),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: item.gradient,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: item.gradient.last.withValues(alpha: 0.24),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: SizedBox.square(
-                    dimension: 40,
-                    child: Icon(item.icon, size: 20, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: textCol),
-              ],
-            ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: FleetSpace.md,
+          vertical: 14,
+        ),
+        child: item.icon == null
+            ? textCol
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(item.icon, size: 22, color: iconColor),
+                  const SizedBox(width: 10),
+                  Expanded(child: textCol),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -1460,6 +1555,94 @@ class _NotchedNavItem extends StatelessWidget {
                             selected ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class FleetQuickAccessTile extends StatelessWidget {
+  const FleetQuickAccessTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+    this.minHeight = 72,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return FleetBentoTile(
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: FleetRadius.panel,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Color(0x1AA52D26),
+                Color(0x08A52D26),
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.42, 0.85],
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: FleetSpace.md,
+                vertical: 12,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: FleetColors.red, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: FleetColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: FleetColors.muted,
                   ),
                 ],
               ),

@@ -66,6 +66,7 @@ void main() {
     (tester) async {
       final (_, alloc) = await mountAllocation(tester, UserRole.admin, width: 1200);
       await tapText(tester, 'Box Truck Pasteur');
+      await tapText(tester, 'Selanjutnya: Pilih muatan');
 
       // Add 2 units of Monitor kerja (cargo-1, qty 1 available? cargo-2 has qty 2).
       await tester.ensureVisible(find.byTooltip('Tambah Karton tekstil'));
@@ -106,6 +107,7 @@ void main() {
   testWidgets('warehouse workflow renders cleanly on mobile width', (tester) async {
     await mountAllocation(tester, UserRole.warehouse, width: 390);
     await tapText(tester, 'Box Truck Pasteur');
+    await tapText(tester, 'Selanjutnya: Pilih muatan');
     await tester.ensureVisible(find.byTooltip('Tambah Monitor kerja'));
     await tester.tap(find.byTooltip('Tambah Monitor kerja'));
     await tester.pumpAndSettle();

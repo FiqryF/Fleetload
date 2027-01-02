@@ -505,115 +505,288 @@ class _RecordDetail extends ConsumerWidget {
         loading: () => 'Memuat…',
       );
     }
-    final facts = [
-      ('Kode', row.code),
-      (
-        fleet ? 'Jenis kendaraan' : 'Kategori',
-        row.kind.categories[row.category] ?? row.category,
-      ),
-      if (fleet) ...[
-        ('Nomor polisi', row.text('license_plate')),
-        ('Ruang angkut', measurements),
-        ('Kapasitas maksimum', unit('max_payload_kg', 'kg')),
-        ('Volume ruang angkut', unit('volume_m3', 'm³', decimals: 6)),
-        ('Pengemudi', driver),
-      ] else ...[
-        ('Dimensi per unit', measurements),
-        ('Berat per unit', unit('weight_kg', 'kg')),
-        ('Jumlah', unit('quantity', 'unit')),
-        ('Total berat', unit('total_weight_kg', 'kg')),
-        ('Volume per unit', unit('unit_volume_m3', 'm³', decimals: 6)),
-        ('Total volume', unit('total_volume_m3', 'm³', decimals: 6)),
-        ('Tujuan', row.text('destination')),
-        ('Mudah pecah', allowed('is_fragile')),
-        ('Bisa ditumpuk', allowed('is_stackable')),
-        ('Boleh diputar', allowed('allow_rotation')),
-        if (row.text('description').isNotEmpty)
-          ('Deskripsi', row.text('description')),
-      ],
-    ];
+    final highlights = fleet
+        ? <(String, String)>[
+            ('Jenis', row.kind.categories[row.category] ?? row.category),
+            ('Kapasitas', unit('max_payload_kg', 'kg')),
+            ('Volume', unit('volume_m3', 'm³', decimals: 3)),
+          ]
+        : <(String, String)>[
+            ('Kategori', row.kind.categories[row.category] ?? row.category),
+            ('Jumlah', unit('quantity', 'unit')),
+            ('Total berat', unit('total_weight_kg', 'kg')),
+          ];
+
+    final specs = fleet
+        ? <(String, String)>[
+            ('Nomor polisi', row.text('license_plate')),
+            ('Ruang angkut', measurements),
+            ('Volume penuh', unit('volume_m3', 'm³', decimals: 6)),
+            ('Pengemudi', driver),
+          ]
+        : <(String, String)>[
+            ('Dimensi/unit', measurements),
+            ('Berat/unit', unit('weight_kg', 'kg')),
+            ('Volume/unit', unit('unit_volume_m3', 'm³', decimals: 4)),
+            ('Total volume', unit('total_volume_m3', 'm³', decimals: 4)),
+            ('Tujuan', row.text('destination')),
+            ('Mudah pecah', allowed('is_fragile')),
+            ('Bisa ditumpuk', allowed('is_stackable')),
+            ('Boleh diputar', allowed('allow_rotation')),
+          ];
+
+    final hasSecondaryAction =
+        (scope.role == UserRole.admin && fleet && row.status != 'in_use') ||
+        (scope.role == UserRole.admin && !fleet && row.status == 'pending');
+    final canEdit = row.canEdit(scope.role);
+    final text = Theme.of(context).textTheme;
+
     return AlertDialog(
-      constraints: const BoxConstraints(maxWidth: 560),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      constraints: const BoxConstraints(maxWidth: 520),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
       scrollable: true,
-      title: Text(row.name),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      title: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(row.name, style: text.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  row.code,
+                  style: text.labelMedium?.copyWith(
+                    color: FleetColors.redDark,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: FleetSpace.sm),
+          _badge(row),
+        ],
+      ),
       content: SizedBox(
-        width: 480,
+        width: 460,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ClipRRect(
               borderRadius: FleetRadius.panel,
-              child: Image.asset(
-                fleet
-                    ? vehicleCatalogAsset(row.category)
-                    : cargoCatalogAsset(row.category),
-                width: double.infinity,
-                height: 176,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              child: ColoredBox(
+                color: FleetColors.background,
+                child: Image.asset(
+                  fleet
+                      ? vehicleCatalogAsset(row.category)
+                      : cargoCatalogAsset(row.category),
+                  width: double.infinity,
+                  height: 164,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ),
             const SizedBox(height: FleetSpace.md),
-            _badge(row),
-            const SizedBox(height: FleetSpace.md),
-            Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              children: [
-                for (final (label, value) in facts)
-                  SizedBox(
-                    width: 210,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: FleetColors.muted),
-                        ),
-                        Text(
-                          value,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w500,
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: FleetColors.background,
+                borderRadius: FleetRadius.control,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < highlights.length; i++) ...[
+                        if (i > 0)
+                          const VerticalDivider(
+                            width: 16,
+                            color: Color(0xFFE0DDD6),
+                          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                highlights[i].$1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: FleetColors.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                highlights[i].$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelLarge?.copyWith(
+                                  color: FleetColors.ink,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-              ],
+                ),
+              ),
+            ),
+            const SizedBox(height: FleetSpace.md),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAF9F6),
+                borderRadius: FleetRadius.control,
+                border: Border.all(color: const Color(0xFFECE9E3)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < specs.length; i += 2) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _SpecField(
+                              label: specs[i].$1,
+                              value: specs[i].$2,
+                            ),
+                          ),
+                          const SizedBox(width: FleetSpace.md),
+                          Expanded(
+                            child: i + 1 < specs.length
+                                ? _SpecField(
+                                    label: specs[i + 1].$1,
+                                    value: specs[i + 1].$2,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (!fleet && row.text('description').isNotEmpty) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: Divider(height: 1, color: Color(0xFFEAE7E1)),
+                      ),
+                      _SpecField(
+                        label: 'Deskripsi',
+                        value: row.text('description'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
             if (!fleet) ...[
-              const SizedBox(height: FleetSpace.lg),
+              const SizedBox(height: FleetSpace.md),
               _CargoQrSection(cargoCode: row.code),
             ],
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Tutup'),
+        SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasSecondaryAction || canEdit) ...[
+                Row(
+                  children: [
+                    if (scope.role == UserRole.admin &&
+                        fleet &&
+                        row.status != 'in_use')
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(
+                            context,
+                            row.active
+                                ? _RecordAction.deactivate
+                                : _RecordAction.activate,
+                          ),
+                          child: Text(row.active ? 'Nonaktifkan' : 'Aktifkan'),
+                        ),
+                      ),
+                    if (scope.role == UserRole.admin &&
+                        !fleet &&
+                        row.status == 'pending')
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              Navigator.pop(context, _RecordAction.delete),
+                          child: const Text('Hapus'),
+                        ),
+                      ),
+                    if (hasSecondaryAction && canEdit)
+                      const SizedBox(width: FleetSpace.sm),
+                    if (canEdit)
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(context, _RecordAction.edit),
+                          child: const Text('Edit'),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+              ],
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
         ),
-        if (scope.role == UserRole.admin && fleet && row.status != 'in_use')
-          OutlinedButton(
-            onPressed: () => Navigator.pop(
-              context,
-              row.active ? _RecordAction.deactivate : _RecordAction.activate,
-            ),
-            child: Text(row.active ? 'Nonaktifkan' : 'Aktifkan'),
+      ],
+    );
+  }
+}
+
+class _SpecField extends StatelessWidget {
+  const _SpecField({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: text.labelSmall?.copyWith(color: FleetColors.muted),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: text.bodySmall?.copyWith(
+            color: FleetColors.ink,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-        if (scope.role == UserRole.admin && !fleet && row.status == 'pending')
-          OutlinedButton(
-            onPressed: () => Navigator.pop(context, _RecordAction.delete),
-            child: const Text('Hapus'),
-          ),
-        if (row.canEdit(scope.role))
-          FilledButton(
-            onPressed: () => Navigator.pop(context, _RecordAction.edit),
-            child: const Text('Edit'),
-          ),
+        ),
       ],
     );
   }

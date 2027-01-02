@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -199,79 +201,10 @@ class _DashboardContent extends StatelessWidget {
           shipments: shipments,
           activeShipments: activeShipments,
         ),
-        _DashboardTile(
-          title: 'Status armada',
-          child: fleet.isEmpty
-              ? const Text(
-                  'Belum ada armada.',
-                  style: TextStyle(color: FleetColors.muted),
-                )
-              : Column(
-                  children: [
-                    for (final entry in fleet.entries) ...[
-                      FleetProgressTrack(
-                        label: statusLabel(entry.key),
-                        valueText: number(entry.value as num),
-                        value: totalFleet <= 0
-                            ? 0
-                            : (entry.value as num) / totalFleet,
-                        color: entry.key == 'available'
-                            ? FleetColors.green
-                            : entry.key == 'maintenance'
-                            ? FleetColors.amber
-                            : FleetColors.red,
-                      ),
-                      const SizedBox(height: FleetSpace.sm),
-                    ],
-                  ],
-                ),
-        ),
-        _DashboardTile(
-          title: 'Verifikasi QR',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FleetProgressTrack(
-                label: 'Sudah dimuat',
-                valueText:
-                    '${number(amount(qr, 'loaded'))} / ${number(amount(qr, 'expected'))}',
-                value: amount(qr, 'expected') <= 0
-                    ? 0
-                    : amount(qr, 'loaded') / amount(qr, 'expected'),
-                color: FleetColors.red,
-              ),
-              const SizedBox(height: FleetSpace.md),
-              FleetProgressTrack(
-                label: 'Sudah dibongkar',
-                valueText:
-                    '${number(amount(qr, 'unloaded'))} / ${number(amount(qr, 'expected'))}',
-                value: amount(qr, 'expected') <= 0
-                    ? 0
-                    : amount(qr, 'unloaded') / amount(qr, 'expected'),
-                color: FleetColors.green,
-              ),
-              const SizedBox(height: FleetSpace.md),
-              Wrap(
-                spacing: FleetSpace.sm,
-                runSpacing: FleetSpace.xs,
-                children: [
-                  FleetStatus('Scan muat ${number(amount(qr, 'load_scans'))}'),
-                  FleetStatus(
-                    'Scan bongkar ${number(amount(qr, 'unload_scans'))}',
-                  ),
-                  FleetStatus(
-                    'Ditolak ${number(amount(qr, 'rejected'))}',
-                    tone: amount(qr, 'rejected') > 0
-                        ? StatusTone.error
-                        : StatusTone.neutral,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        _FleetAndQrCharts(fleet: fleet, totalFleet: totalFleet, qr: qr),
       ],
-      if (role == UserRole.warehouse)
+      if (role == UserRole.warehouse) ...[
+        _FleetAndQrCharts(fleet: fleet, totalFleet: totalFleet, qr: qr),
         _DashboardTile(
           title: 'Antrean kerja',
           child: tasks.isEmpty
@@ -299,6 +232,7 @@ class _DashboardContent extends StatelessWidget {
                   ],
                 ),
         ),
+      ],
       if (role == UserRole.driver) ...[
         _DashboardTile(
           title: 'Penugasan aktif',
@@ -346,9 +280,13 @@ class _DashboardContent extends StatelessWidget {
                       style: text.bodySmall?.copyWith(color: FleetColors.muted),
                     ),
                     const SizedBox(height: FleetSpace.md),
-                    FilledButton.tonal(
-                      onPressed: () => go(context, 'tugas'),
-                      child: const Text('Buka tugas'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => go(context, 'tugas'),
+                        icon: const Icon(Icons.route_outlined, size: 18),
+                        label: const Text('Buka tugas'),
+                      ),
                     ),
                   ],
                 ),
@@ -356,7 +294,7 @@ class _DashboardContent extends StatelessWidget {
         _DashboardTile(
           title: 'Perjalanan terakhir',
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (trips.isEmpty)
                 const Text(
@@ -374,11 +312,13 @@ class _DashboardContent extends StatelessWidget {
                 ),
                 const Divider(height: FleetSpace.md),
               ],
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
+              const SizedBox(height: FleetSpace.xs),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
                   onPressed: () => go(context, 'riwayat'),
-                  child: const Text('Buka riwayat'),
+                  icon: const Icon(Icons.history_rounded, size: 18),
+                  label: const Text('Buka riwayat'),
                 ),
               ),
             ],
@@ -412,7 +352,9 @@ class _DashboardContent extends StatelessWidget {
                             context,
                             switch (records(data['activity'])[i]['kind']) {
                               'qr' => 'riwayat-qr',
-                              'shipment' => 'distribusi',
+                              'shipment' => role == UserRole.warehouse
+                                  ? 'pengiriman'
+                                  : 'distribusi',
                               _ => 'alokasi',
                             },
                           ),
@@ -464,6 +406,306 @@ class _DashboardContent extends StatelessWidget {
       ],
     );
   }
+}
+
+class _FleetAndQrCharts extends StatelessWidget {
+  const _FleetAndQrCharts({
+    required this.fleet,
+    required this.totalFleet,
+    required this.qr,
+  });
+
+  final ReportRow fleet;
+  final num totalFleet;
+  final ReportRow qr;
+
+  Color _fleetColor(String status) => switch (status) {
+    'available' => FleetColors.green,
+    'maintenance' => FleetColors.amber,
+    _ => FleetColors.red,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final stackVertically = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+
+    final fleetCard = FleetBentoTile(
+      padding: const EdgeInsets.all(FleetSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Status armada',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: FleetSpace.md),
+          if (fleet.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: FleetSpace.lg),
+              child: Text(
+                'Belum ada armada.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: FleetColors.muted),
+              ),
+            )
+          else ...[
+            Center(
+              child: SizedBox.square(
+                dimension: 88,
+                child: CustomPaint(
+                  painter: _FleetDonutPainter(
+                    segments: [
+                      for (final e in fleet.entries)
+                        (
+                          value: (e.value as num).toDouble(),
+                          color: _fleetColor(e.key),
+                        ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          number(totalFleet),
+                          style: text.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            height: 1.0,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        Text(
+                          'unit',
+                          style: text.labelSmall?.copyWith(
+                            color: FleetColors.muted,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: FleetSpace.md),
+            for (final entry in fleet.entries) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _fleetColor(entry.key),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        statusLabel(entry.key),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(
+                          color: FleetColors.muted,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      number(entry.value as num),
+                      style: text.labelSmall?.copyWith(
+                        color: FleetColors.ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+
+    final loadScans = amount(qr, 'load_scans');
+    final unloadScans = amount(qr, 'unload_scans');
+    final rejected = amount(qr, 'rejected');
+    final loaded = amount(qr, 'loaded');
+    final unloaded = amount(qr, 'unloaded');
+    final expected = amount(qr, 'expected');
+    final maxBar = [loadScans, unloadScans, rejected, 1].reduce(math.max);
+
+    final bars = <(String label, num val, Color color)>[
+      ('Muat', loadScans, FleetColors.red),
+      ('Bongkar', unloadScans, FleetColors.green),
+      ('Tolak', rejected, FleetColors.ink),
+    ];
+
+    final qrCard = FleetBentoTile(
+      padding: const EdgeInsets.all(FleetSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Verifikasi QR',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: FleetSpace.md),
+          SizedBox(
+            height: 92,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final (label, val, color) in bars)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            number(val),
+                            style: text.labelSmall?.copyWith(
+                              color: FleetColors.ink,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 18,
+                            height: val <= 0
+                                ? 6
+                                : (6 + (val / maxBar) * 48).toDouble(),
+                            decoration: BoxDecoration(
+                              color: val > 0 ? color : FleetColors.alternate,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(6),
+                                bottom: Radius.circular(3),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelSmall?.copyWith(
+                              color: FleetColors.muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: FleetSpace.md),
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: FleetColors.background,
+              borderRadius: FleetRadius.control,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Text(
+                'Muat ${number(loaded)}/${number(expected)} · Bongkar ${number(unloaded)}/${number(expected)}',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelSmall?.copyWith(
+                  color: FleetColors.inkSoft,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 10.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (stackVertically) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          fleetCard,
+          const SizedBox(height: FleetSpace.md),
+          qrCard,
+        ],
+      );
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: fleetCard),
+          const SizedBox(width: 10),
+          Expanded(child: qrCard),
+        ],
+      ),
+    );
+  }
+}
+
+class _FleetDonutPainter extends CustomPainter {
+  const _FleetDonutPainter({required this.segments});
+  final List<({double value, Color color})> segments;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 11.0;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final total = segments.fold<double>(0, (s, e) => s + e.value);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = FleetColors.alternate
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+    if (total <= 0) return;
+
+    final nonZero = segments.where((s) => s.value > 0).toList();
+    final gap = nonZero.length > 1 ? 0.08 : 0.0;
+    var startAngle = -math.pi / 2;
+    for (final seg in nonZero) {
+      final sweep = (seg.value / total) * (2 * math.pi) - gap;
+      if (sweep <= 0) continue;
+      canvas.drawArc(
+        rect,
+        startAngle + gap / 2,
+        sweep,
+        false,
+        Paint()
+          ..color = seg.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeCap = StrokeCap.round,
+      );
+      startAngle += sweep + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FleetDonutPainter old) => old.segments != segments;
 }
 
 class _CapacityBento extends StatelessWidget {
@@ -763,43 +1005,51 @@ class _InteractiveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
+    return ClipRRect(
       borderRadius: FleetRadius.control,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                color: FleetColors.alternate,
-                borderRadius: FleetRadius.control,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(icon, size: 18, color: FleetColors.ink),
-              ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: FleetRadius.control,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Color(0x14A52D26),
+                Color(0x05A52D26),
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.35, 0.8],
             ),
-            const SizedBox(width: FleetSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: text.titleSmall),
-                  Text(
-                    subtitle,
-                    style: text.bodySmall?.copyWith(color: FleetColors.muted),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: FleetColors.red),
+                const SizedBox(width: FleetSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: text.titleSmall),
+                      Text(
+                        subtitle,
+                        style: text.bodySmall?.copyWith(color: FleetColors.muted),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                if (onTap != null)
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: FleetColors.muted,
+                  ),
+              ],
             ),
-            if (onTap != null)
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: FleetColors.muted,
-              ),
-          ],
+          ),
         ),
       ),
     );

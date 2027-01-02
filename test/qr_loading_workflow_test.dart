@@ -126,6 +126,55 @@ class _LostScanResponseFixture extends QrLoadingFixture {
 }
 
 void main() {
+  testWidgets('returning to Loading keeps the camera off', (tester) async {
+    final fixture = QrLoadingFixture(
+      allocation: _stackedConfirmedAllocation(),
+      role: UserRole.warehouse,
+      actorId: 'warehouse-1',
+    );
+    final tabActive = ValueNotifier(true);
+    addTearDown(tabActive.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [qrLoadingRepositoryProvider.overrideWithValue(fixture)],
+        child: MaterialApp(
+          theme: fleetTheme(),
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: tabActive,
+              builder: (_, active, child) => TickerMode(
+                enabled: active,
+                child: child!,
+              ),
+              child: const SingleChildScrollView(
+                child: QrLoadingScreen(
+                  accountId: 'warehouse-1',
+                  role: UserRole.warehouse,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kamera'));
+    await tester.pump();
+    expect(find.text('Tutup kamera'), findsOneWidget);
+
+    tabActive.value = false;
+    await tester.pump();
+    tabActive.value = true;
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup kamera'), findsNothing);
+    expect(find.text('Kamera'), findsOneWidget);
+  });
+
   testWidgets('QR retry reuses the request after a lost response', (
     tester,
   ) async {

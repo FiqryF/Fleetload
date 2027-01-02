@@ -276,110 +276,115 @@ class _ShipmentWorkspaceState extends ConsumerState<ShipmentWorkspace> {
           },
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            PopupMenuButton<ShipmentStatus>(
-              tooltip: 'Filter status',
-              onSelected: (status) => setState(() {
-                _status = status;
-                _page = 0;
-              }),
-              itemBuilder: (_) => [
-                for (final status in ShipmentStatus.values)
-                  PopupMenuItem(value: status, child: Text(status.label)),
-              ],
-              child: Chip(
-                label: Text(_status?.label ?? 'Semua status'),
-                avatar: const Icon(Icons.tune, size: 16),
-              ),
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-              label: Text(
-                _day == null
-                    ? 'Tanggal'
-                    : shipmentDate(_day!).split(' · ').first,
-              ),
-              onPressed: () async {
-                final now = DateTime.now();
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _day ?? now,
-                  firstDate: DateTime(now.year - 2),
-                  lastDate: DateTime(now.year + 4),
-                );
-                if (mounted && picked != null) {
-                  setState(() {
-                    _day = picked;
-                    _page = 0;
-                  });
-                }
-              },
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.local_shipping_outlined, size: 16),
-              label: Text(_fleetId == null ? 'Armada' : 'Armada dipilih'),
-              onPressed: () async {
-                final load = ref.read(shipmentRepositoryProvider).fleets();
-                final fleet = await showDialog<String>(
-                  context: context,
-                  builder: (_) => AlertDialog(
-                    title: const Text('Filter armada'),
-                    content: SizedBox(
-                      width: 360,
-                      child: FutureBuilder(
-                        future: load,
-                        builder: (context, snapshot) {
-                          if (snapshot.hasError) {
-                            return Text(shipmentError(snapshot.error!));
-                          }
-                          if (!snapshot.hasData) {
-                            return const LinearProgressIndicator();
-                          }
-                          return ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 400),
-                            child: ListView(
-                              shrinkWrap: true,
-                              children: [
-                                ListTile(
-                                  title: const Text('Semua armada'),
-                                  onTap: () => Navigator.pop(context, ''),
-                                ),
-                                for (final entry in snapshot.data!.entries)
-                                  ListTile(
-                                    title: Text(entry.value),
-                                    onTap: () =>
-                                        Navigator.pop(context, entry.key),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                );
-                if (mounted && fleet != null) {
-                  setState(() {
-                    _fleetId = fleet.isEmpty ? null : fleet;
-                    _page = 0;
-                  });
-                }
-              },
-            ),
-            if (_status != null || _day != null || _fleetId != null)
-              TextButton(
-                onPressed: () => setState(() {
-                  _status = null;
-                  _day = null;
-                  _fleetId = null;
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              PopupMenuButton<ShipmentStatus>(
+                tooltip: 'Filter status',
+                onSelected: (status) => setState(() {
+                  _status = status;
                   _page = 0;
                 }),
-                child: const Text('Reset filter'),
+                itemBuilder: (_) => [
+                  for (final status in ShipmentStatus.values)
+                    PopupMenuItem(value: status, child: Text(status.label)),
+                ],
+                child: Chip(
+                  label: Text(_status?.label ?? 'Semua status'),
+                  avatar: const Icon(Icons.tune, size: 16),
+                ),
               ),
-          ],
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(Icons.calendar_today_outlined, size: 16),
+                label: Text(
+                  _day == null
+                      ? 'Tanggal'
+                      : shipmentDate(_day!).split(' · ').first,
+                ),
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _day ?? now,
+                    firstDate: DateTime(now.year - 2),
+                    lastDate: DateTime(now.year + 4),
+                  );
+                  if (mounted && picked != null) {
+                    setState(() {
+                      _day = picked;
+                      _page = 0;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(Icons.local_shipping_outlined, size: 16),
+                label: Text(_fleetId == null ? 'Armada' : 'Armada dipilih'),
+                onPressed: () async {
+                  final load = ref.read(shipmentRepositoryProvider).fleets();
+                  final fleet = await showDialog<String>(
+                    context: context,
+                    builder: (_) => AlertDialog(
+                      title: const Text('Filter armada'),
+                      content: SizedBox(
+                        width: 360,
+                        child: FutureBuilder(
+                          future: load,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return Text(shipmentError(snapshot.error!));
+                            }
+                            if (!snapshot.hasData) {
+                              return const LinearProgressIndicator();
+                            }
+                            return ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 400),
+                              child: ListView(
+                                shrinkWrap: true,
+                                children: [
+                                  ListTile(
+                                    title: const Text('Semua armada'),
+                                    onTap: () => Navigator.pop(context, ''),
+                                  ),
+                                  for (final entry in snapshot.data!.entries)
+                                    ListTile(
+                                      title: Text(entry.value),
+                                      onTap: () =>
+                                          Navigator.pop(context, entry.key),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  );
+                  if (mounted && fleet != null) {
+                    setState(() {
+                      _fleetId = fleet.isEmpty ? null : fleet;
+                      _page = 0;
+                    });
+                  }
+                },
+              ),
+              if (_status != null || _day != null || _fleetId != null) ...[
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _status = null;
+                    _day = null;
+                    _fleetId = null;
+                    _page = 0;
+                  }),
+                  child: const Text('Reset filter'),
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     ),
@@ -651,56 +656,92 @@ class _AdminOverview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(shipmentStatsProvider(accountId)).asData?.value;
-    final statuses = [
-      (
-        'Aktif',
-        stats?.entries
-            .where((entry) => entry.key.active)
-            .fold<int>(0, (total, e) => total + e.value),
+    final statusItems = <FleetMetricItem>[
+      FleetMetricItem(
+        label: 'Aktif',
+        value: stats?.entries
+                .where((entry) => entry.key.active)
+                .fold<int>(0, (total, e) => total + e.value)
+                .toString() ??
+            '-',
+        icon: Icons.local_shipping_outlined,
       ),
-      (
-        'Terjadwal',
-        stats?[ShipmentStatus.scheduled] ?? (stats == null ? null : 0),
+      FleetMetricItem(
+        label: 'Terjadwal',
+        value: (stats?[ShipmentStatus.scheduled] ?? (stats == null ? null : 0))
+                ?.toString() ??
+            '-',
+        icon: Icons.schedule_rounded,
       ),
-      (
-        'Dalam perjalanan',
-        stats?[ShipmentStatus.transit] ?? (stats == null ? null : 0),
+      FleetMetricItem(
+        label: 'Dalam perjalanan',
+        value: (stats?[ShipmentStatus.transit] ?? (stats == null ? null : 0))
+                ?.toString() ??
+            '-',
+        icon: Icons.route_rounded,
       ),
-      ('Tiba', stats?[ShipmentStatus.arrived] ?? (stats == null ? null : 0)),
-      (
-        'Selesai',
-        stats?[ShipmentStatus.completed] ?? (stats == null ? null : 0),
+      FleetMetricItem(
+        label: 'Tiba',
+        value: (stats?[ShipmentStatus.arrived] ?? (stats == null ? null : 0))
+                ?.toString() ??
+            '-',
+        icon: Icons.flag_outlined,
+      ),
+      FleetMetricItem(
+        label: 'Selesai',
+        value: (stats?[ShipmentStatus.completed] ?? (stats == null ? null : 0))
+                ?.toString() ??
+            '-',
+        icon: Icons.check_circle_outline_rounded,
       ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            FilledButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add),
-              label: const Text('Jadwalkan pengiriman'),
+            Expanded(
+              flex: 6,
+              child: FilledButton.icon(
+                onPressed: onCreate,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text(
+                  'Jadwalkan pengiriman',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
-            OutlinedButton.icon(
-              onPressed: onSwitch,
-              icon: Icon(map ? Icons.list : Icons.map_outlined),
-              label: Text(map ? 'Daftar pengiriman' : 'Peta armada'),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 4,
+              child: OutlinedButton.icon(
+                onPressed: onSwitch,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                ),
+                icon: Icon(map ? Icons.list : Icons.map_outlined, size: 18),
+                label: Text(
+                  map ? 'Daftar' : 'Peta armada',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ],
         ),
         if (!map) ...[
           const SizedBox(height: 14),
-          FleetMetricSlab(
-            dark: true,
-            metrics: [
-              for (final (label, value) in statuses)
-                (label, value?.toString() ?? '-'),
-            ],
-          ),
+          FleetMetricSlab.rich(dark: true, items: statusItems),
         ],
       ],
     );
@@ -715,16 +756,6 @@ StatusTone _shipmentTone(ShipmentStatus status) => switch (status) {
   ShipmentStatus.unloading => StatusTone.warning,
   ShipmentStatus.cancelled => StatusTone.error,
   ShipmentStatus.scheduled => StatusTone.neutral,
-};
-
-List<Color> _shipmentGradient(ShipmentStatus status) => switch (status) {
-  ShipmentStatus.completed => FleetMetricGradients.green,
-  ShipmentStatus.ready ||
-  ShipmentStatus.transit ||
-  ShipmentStatus.arrived ||
-  ShipmentStatus.unloading => FleetMetricGradients.amber,
-  ShipmentStatus.cancelled => FleetMetricGradients.red,
-  ShipmentStatus.scheduled => FleetMetricGradients.charcoal,
 };
 
 class _ShipmentRow extends StatelessWidget {
@@ -751,107 +782,119 @@ class _ShipmentRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: FleetSpace.sm),
       child: FleetBentoTile(
         color: selected ? FleetColors.redWash : FleetColors.surface,
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.zero,
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.all(Radius.circular(12)),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: selected
-                          ? FleetMetricGradients.red
-                          : _shipmentGradient(shipment.status),
-                    ),
-                  ),
-                  child: const SizedBox.square(
-                    dimension: 40,
-                    child: Icon(
-                      Icons.local_shipping_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+        child: ClipRRect(
+          borderRadius: FleetRadius.panel,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: selected
+                    ? const [Color(0x28A52D26), Color(0x00A52D26)]
+                    : const [
+                        Color(0x16A52D26),
+                        Color(0x06A52D26),
+                        Colors.transparent,
+                      ],
+                stops: selected ? const [0.0, 0.7] : const [0.0, 0.35, 0.78],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${shipment.code} · ${shipment.destination.name}',
-                        style: text.titleSmall?.copyWith(
-                          color: FleetColors.ink,
-                          fontWeight: FontWeight.w700,
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.local_shipping_outlined,
+                          color: FleetColors.red,
+                          size: 22,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${shipment.plate} · ${shipment.driver}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(
-                          color: FleetColors.muted,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${shipment.code} · ${shipment.destination.name}',
+                              style: text.titleSmall?.copyWith(
+                                color: FleetColors.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${shipment.plate} · ${shipment.driver}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: FleetColors.muted,
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(width: FleetSpace.sm),
+                      FleetStatus(
+                        shipment.status.label,
+                        tone: _shipmentTone(shipment.status),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: FleetSpace.sm),
-                FleetStatus(
-                  shipment.status.label,
-                  tone: _shipmentTone(shipment.status),
-                ),
-              ],
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Divider(height: 1, color: Color(0xFFF0EDE8)),
-            ),
-            Row(
-              children: [
-                Icon(
-                  location == null
-                      ? Icons.calendar_today_outlined
-                      : Icons.location_on_outlined,
-                  size: 14,
-                  color: hasLiveGps ? FleetColors.green : FleetColors.muted,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    metaText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelSmall?.copyWith(
-                      color: hasLiveGps ? FleetColors.green : FleetColors.muted,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Divider(height: 1, color: Color(0xFFF0EDE8)),
                   ),
-                ),
-                Text(
-                  'Detail',
-                  style: text.labelSmall?.copyWith(
-                    color: FleetColors.redDark,
-                    fontWeight: FontWeight.w700,
+                  Row(
+                    children: [
+                      Icon(
+                        location == null
+                            ? Icons.calendar_today_outlined
+                            : Icons.location_on_outlined,
+                        size: 14,
+                        color: hasLiveGps ? FleetColors.green : FleetColors.muted,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          metaText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelSmall?.copyWith(
+                            color: hasLiveGps
+                                ? FleetColors.green
+                                : FleetColors.muted,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Detail',
+                        style: text.labelSmall?.copyWith(
+                          color: FleetColors.redDark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: FleetColors.redDark,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 16,
-                  color: FleetColors.redDark,
-                ),
-              ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -47,6 +47,7 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
   late QrScanType _mode;
   bool _cameraActive = false;
   bool _show3d = false;
+  bool _showAllItems = false;
   bool _submitting = false;
   ({String allocation, QrScanType mode, String code, String key})? _retry;
   bool get _canVerify => widget.role == UserRole.warehouse;
@@ -66,12 +67,22 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Returning to a retained tab must not reopen the camera automatically.
+    if (!TickerMode.valuesOf(context).enabled) {
+      _cameraActive = false;
+    }
+  }
+
+  @override
   void didUpdateWidget(QrLoadingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialAllocationId != null &&
         oldWidget.initialAllocationId != widget.initialAllocationId) {
       _selectedAllocationId = widget.initialAllocationId;
       _cameraActive = false;
+      _showAllItems = false;
       _lastOutcome = null;
       _errorNotice = null;
     }
@@ -512,6 +523,7 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
                         if (_submitting) return;
                         _cameraActive = false;
                         _mode = nextMode;
+                        _showAllItems = false;
                         _lastOutcome = null;
                       }),
                       options: const [
@@ -769,7 +781,9 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
             ),
             const SizedBox(height: FleetSpace.md),
           ],
-          for (final item in sortedItems) ...[
+          for (final item in (_showAllItems
+              ? sortedItems
+              : sortedItems.take(10).toList(growable: false))) ...[
             _LoadingItemRow(
               item: item,
               selected: _selectedPlacementId == item.placement.placementId,
@@ -784,7 +798,24 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
                     })
                   : null,
             ),
-            const Divider(height: FleetSpace.lg),
+            const Divider(height: FleetSpace.md),
+          ],
+          if (sortedItems.length > 10) ...[
+            const SizedBox(height: FleetSpace.xs),
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _showAllItems = !_showAllItems),
+              icon: Icon(
+                _showAllItems
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                size: 18,
+              ),
+              label: Text(
+                _showAllItems
+                    ? 'Ringkas (10 teratas)'
+                    : 'Tampilkan semua (${sortedItems.length} unit)',
+              ),
+            ),
           ],
         ],
       ),
@@ -979,6 +1010,11 @@ class _LoadingItemRow extends StatelessWidget {
   final VoidCallback onShowQr;
   final VoidCallback? onFillCode;
 
+  String _shortQr(String token) {
+    if (token.length <= 24) return token;
+    return '${token.substring(0, 12)}...${token.substring(token.length - 8)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final unit = item.placement;
@@ -991,25 +1027,30 @@ class _LoadingItemRow extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: selected ? FleetColors.redWash : null,
+        color: selected ? FleetColors.redWash : Colors.transparent,
         borderRadius: FleetRadius.control,
       ),
       child: InkWell(
         borderRadius: FleetRadius.control,
         onTap: onSelect,
         child: Padding(
-          padding: const EdgeInsets.all(FleetSpace.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: FleetSpace.sm,
+            vertical: FleetSpace.sm,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: item.loadingStatus == UnitLoadingStatus.unloaded
-                      ? const Color(0xFFE9F2EA)
+                  color: selected
+                      ? FleetColors.red
+                      : item.loadingStatus == UnitLoadingStatus.unloaded
+                      ? const Color(0xFFE4F1E7)
                       : item.loadingStatus == UnitLoadingStatus.loaded
-                      ? const Color(0xFFFAEFD9)
+                      ? const Color(0xFFFBF0D6)
                       : FleetColors.alternate,
-                  borderRadius: FleetRadius.control,
+                  borderRadius: const BorderRadius.all(Radius.circular(10)),
                 ),
                 child: SizedBox(
                   width: 38,
@@ -1017,32 +1058,75 @@ class _LoadingItemRow extends StatelessWidget {
                   child: Center(
                     child: Text(
                       '#${unit.loadingOrder}',
-                      style: text.labelMedium?.copyWith(color: FleetColors.ink),
+                      style: text.labelMedium?.copyWith(
+                        color: selected ? Colors.white : FleetColors.ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: FleetSpace.md),
+              const SizedBox(width: FleetSpace.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${unit.cargoName} (${unit.cargoCode} · unit ${item.labelUnitNumber})',
-                      style: text.titleSmall,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                unit.cargoName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                '${unit.cargoCode} · unit ${item.labelUnitNumber} · ${_shortQr(item.qrCode)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: FleetColors.muted,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: FleetSpace.xs),
+                        TextButton.icon(
+                          onPressed: onShowQr,
+                          style: TextButton.styleFrom(
+                            backgroundColor: FleetColors.redWash,
+                            foregroundColor: FleetColors.redDark,
+                            minimumSize: const Size(0, 32),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: FleetRadius.pill,
+                            ),
+                          ),
+                          icon: const Icon(Icons.qr_code_2_rounded, size: 15),
+                          label: const Text('QR'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.qrCode,
-                      style: text.bodySmall?.copyWith(
-                        color: FleetColors.muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(height: FleetSpace.xs),
+                    const SizedBox(height: 6),
                     Wrap(
-                      spacing: FleetSpace.xs,
-                      runSpacing: FleetSpace.xs,
+                      spacing: 5,
+                      runSpacing: 5,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         FleetStatus(item.loadingStatus.label, tone: tone),
@@ -1056,21 +1140,19 @@ class _LoadingItemRow extends StatelessWidget {
                             'Jangan ditumpuk',
                             tone: StatusTone.error,
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: FleetSpace.xs),
-                    Wrap(
-                      spacing: FleetSpace.xs,
-                      children: [
-                        TextButton.icon(
-                          onPressed: onShowQr,
-                          icon: const Icon(Icons.qr_code_2_outlined, size: 16),
-                          label: const Text('QR'),
-                        ),
                         if (onFillCode != null)
                           TextButton.icon(
                             onPressed: onFillCode,
-                            icon: const Icon(Icons.input_outlined, size: 16),
+                            style: TextButton.styleFrom(
+                              foregroundColor: FleetColors.inkSoft,
+                              minimumSize: const Size(0, 28),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(Icons.input_rounded, size: 14),
                             label: const Text('Isi kode'),
                           ),
                       ],

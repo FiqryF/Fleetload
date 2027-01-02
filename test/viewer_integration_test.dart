@@ -211,7 +211,7 @@ void main() {
       expect(find.text('Pratinjau muatan 3D'), findsNothing);
       expect(find.text('Cutaway'), findsOneWidget);
       expect(find.text('Eksterior'), findsOneWidget);
-      expect(find.text('Hitung alokasi 3D'), findsOneWidget);
+      expect(find.text('Selanjutnya: Pilih muatan'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
 

@@ -597,33 +597,30 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
           InlineNotice(_viewerWarning!, isError: false),
           const SizedBox(height: FleetSpace.sm),
         ],
-        if (wide && inspector != null)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 7,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    viewport,
-                    const SizedBox(height: FleetSpace.md),
-                    controls,
-                  ],
-                ),
+        // Keep the iframe mounted when selecting or clearing a cargo unit.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 7,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  viewport,
+                  const SizedBox(height: FleetSpace.md),
+                  controls,
+                ],
               ),
+            ),
+            if (wide && inspector != null) ...[
               const SizedBox(width: FleetSpace.md),
               Expanded(flex: 3, child: inspector),
             ],
-          )
-        else ...[
-          viewport,
-          const SizedBox(height: FleetSpace.md),
-          controls,
-          if (inspector != null) ...[
-            const SizedBox(height: FleetSpace.md),
-            inspector,
           ],
+        ),
+        if (!wide && inspector != null) ...[
+          const SizedBox(height: FleetSpace.md),
+          inspector,
         ],
       ],
     );

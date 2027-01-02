@@ -1621,3 +1621,109 @@ Status DEFERRED. Kamera, GPS dan sensor fisik, performa GPU serta gestur viewer 
 ### Keputusan
 
 Dari 18 kriteria tersisa, 9 PASS dan 9 PARTIAL. Phase 2.7 masih PARTIAL. Alur pengiriman Web lintas tiga peran selesai. Verifikasi kamera dan GPS emulator ke alur live, status viewer, gangguan scan, pembersihan channel, serta rekonsiliasi ledger masih perlu diselesaikan. Phase 2.8 belum siap dimulai sampai verifikasi wajib nonfisik selesai. Phase 3.1 menampung pengujian fisik yang ditunda.
+
+## Phase 2.7 — Adendum penutupan teknis final
+
+Adendum ini memuat status terbaru dan menggantikan hasil ledger serta status kriteria yang berbeda pada keputusan sebelumnya. Riwayat audit tetap dipertahankan. Input kamera emulator adalah kamera virtual. Koordinat emulator adalah simulasi.
+
+### Rekonsiliasi skema dan ledger Supabase live
+
+Setelah perbandingan skema, pengguna menyetujui rekonsiliasi metadata ledger saja. Satu transaksi SQL bersyarat diterapkan di SQL Editor. Versi fleetload_profiles diselaraskan dari 20261229181728 ke versi lokal 20261229000000, dashboard_reporting dari 20261231113707 ke 20261231120000. Tiga migrasi yang objek skemanya sudah ada dicatat di ledger sebagai load_allocations (20261230070000), qr_loading_unloading (20261230080000), dan physical_qr_operations (20261230140000). Ledger menampilkan delapan migrasi dengan versi lokal. Tidak ada migrasi lama yang dijalankan ulang, data aplikasi direset, atau operasi destruktif.
+
+Hash hasil replay lokal dibandingkan dengan katalog remote. Cocok untuk 183 kolom publik, 144 constraint relevan, 57 indeks, 13 tabel RLS, 19 policy, 16 trigger aplikasi, 40 definisi fungsi, 120 grant eksekusi fungsi, dan definisi kedua tabel dalam publikasi supabase_realtime. Remote juga memberi REFERENCES, TRIGGER, dan TRUNCATE ke service_role pada 13 tabel. Grant role layanan tersebut dicatat tanpa perubahan. Fungsi terkelola Supabase yang bukan migrasi aplikasi dikecualikan.
+
+### QR dan aplikasi Android emulator
+
+Di emulator API 36 dengan sesi Gudang, izin kamera ditolak dan pesan penolakan terlihat. Setelah izin diberikan ulang, kamera pulih, membaca QR virtual unit dari AL-00010 dan RPC Supabase menerima verifikasi muat 1/2. Scan ulang ditolak sebagai duplikat dan hitungan tetap. Pemutusan jaringan saat scan memunculkan pesan gagal jaringan. Setelah Wi-Fi pulih, scan diterima dan muatan mencapai 2/2. Ini memverifikasi kamera virtual emulator ke RPC aktual. Kamera ditutup lewat kontrol aplikasi. Teardown saat navigasi, ganti mode, dan logout belum diamati semuanya.
+
+Unit loaded tampil hijau pada viewer live. Tes Three.js juga lulus untuk state pending, loaded, unloaded dan disposal material. Warna unloaded setelah bongkar live belum diperiksa. Karena itu AC-37 tetap PARTIAL.
+
+### Pengiriman dan rute
+
+Dengan persetujuan pengguna, muat AL-00010, Box Truck Pasteur diselesaikan. Admin menyimpan SH-8 dari Web aktual menggunakan titik asal dan tujuan bernama di Bandung, koordinat simulasi dan catatan QA. Pratinjau jalan menunjukkan 4,8 km dan 6 menit. Detail SH-8 di Supabase menunjukkan dua unit termuat dan nol terbongkar. SH-8 masih Siap berangkat dan tersimpan sebagai data QA.
+
+Sebelum sesi Pengemudi berpindah di emulator, ADB tidak lagi mendeteksi perangkat. Karena itu tidak ada sampel GPS Android terverifikasi untuk SH-8. Sampel Chrome Sensors pada SH-7 yang sudah tercatat sebelumnya tetap bukti GPS simulasi Web saja. GPS Android tidak PASS.
+
+### Regresi dan hasil build
+
+Flutter analyze bersih. Flutter test lulus 70 tes termasuk cleanup channel terotomasi dan autentikasi. Enam tes Three.js lulus. Enam suite integrasi SQL PGlite lulus dengan delapan migrasi. Suite PGlite adalah simulasi PostgreSQL lokal. Katalog serta ledger yang disebut di atas diperiksa terhadap Supabase dev aktual.
+
+Flutter Web release build berhasil. APK release Android berhasil dibangun memakai JDK 21 setelah lint build dengan JDK 17 gagal di List.removeLast. Konfigurasi Flutter dikembalikan ke JDK 17 sesudah build. APK berukuran 85,6 MB dengan SHA-256 DBE0BD47A464947F7BE1AB2127FDA26FF2F32F249AD2A407D5966267CFC5392B. Pemeriksaan keamanan iframe lokal lulus untuk sandbox, pesan invalid dan disposal. Tes ini memeriksa bundle/protokol, bukan bukti pesan WebSocket live.
+
+Transport Supabase Realtime belum diamati langsung pada frame WebSocket. Karena aplikasi memiliki polling cadangan 30 detik, pembaruan UI lintas sesi sebelumnya belum mengisolasi sumber event. Tes disposal otomatis lulus, tetapi penghapusan channel aktual setelah shipment selesai dan logout belum diamati.
+
+### Errata register untuk 18 kriteria sebelumnya
+
+| ID | Status terbaru | Bukti atau sisa |
+| --- | --- | --- |
+| 2.4 AC-10 | PASS | QR kamera virtual Android emulator mencapai RPC Supabase live. Pengujian fisik deferred. |
+| 2.4 AC-11 | PASS | Penolakan dan pemulihan izin kamera terlihat di emulator. |
+| 2.4 AC-36 | PASS | Jaringan emulator terputus saat scan, pulih dan verifikasi scan diterima tanpa duplikat. |
+| 2.4 AC-09 | PARTIAL | Webcam virtual telah membaca QR. Kamera Web live ke RPC belum diuji pada sesi Gudang. |
+| 2.4 AC-35 | PARTIAL | Kamera ditutup lewat kontrol. Siklus navigasi, ganti mode dan logout masih perlu diamati. |
+| 2.4 AC-37 | PARTIAL | Loaded hijau terlihat live. Pemeriksaan unloaded pada viewer dari shipment live belum dilakukan. |
+| 2.5 AC-19 | PARTIAL | Izin ditolak lalu dipulihkan di emulator. Stream GPS aplikasi belum menyetor sampel terverifikasi ke server. |
+| 2.5 AC-21 | PARTIAL | Sampel GPS Android belum sampai ke Supabase. Pengujian hardware ditunda ke Phase 3.1. |
+| 2.5 AC-24 | PARTIAL | UI berubah lintas sesi, tetapi belum dibuktikan berasal dari frame WebSocket dan bukan polling. |
+| 2.5 AC-43 | PARTIAL | Disposal channel lulus test. Cleanup channel live sesudah selesai dan logout belum diamati. |
+
+Kriteria lain mempertahankan status PASS terdahulu. Register gabungan 305 kriteria kini berjumlah **298 PASS dan 7 PARTIAL**.
+
+### Phase 3.1 — checklist perangkat fisik deferred
+
+Tidak ada uji perangkat fisik yang diberi PASS. Saat perangkat tersedia, catat model, versi Android dan APK; uji izin kamera serta lokasi ditolak dan dipulihkan; scan QR saat muat dan bongkar; kirim GPS perangkat saat perjalanan lalu cocokkan marker dan waktu Admin; periksa gestur serta performa viewer 3D; simpan dan buka CSV serta PDF; simpan bukti tiap langkah.
+
+### Keputusan
+
+Phase 2.7 tetap **PARTIAL** karena verifikasi wajib nonfisik yang masih terbuka mencakup kamera Web ke RPC, siklus cleanup kamera, visual unloaded live, GPS Android emulator ke Supabase, bukti WebSocket lintas sesi dan isolasi subscription, serta cleanup channel aktual. Phase 2.7 belum dapat ditutup dan Phase 2.8 belum siap dimulai. Fitur fisik ditunda ke Phase 3.1. Tidak ada push atau merge.
+
+## Phase 2.7 — Tindak lanjut SH-8 melalui Web
+
+Build Flutter Web rilis dijalankan kembali di localhost port 8627. Sesi Admin Logistik membuka Distribusi dan menampilkan SH-8 berstatus Siap berangkat. DevTools Network mencatat koneksi Supabase WebSocket dengan respons HTTP 101. Bukti ini mengonfirmasi koneksi terbuka. Pengiriman event perubahan SH-8 dan penutupan channel masih perlu diamati dari tab Messages.
+
+### Hasil pengujian Web live
+
+- Pengemudi di Chrome memulai SH-8 dan melaporkan tiba. Petugas Gudang di profil Brave terpisah memulai bongkar AL-00010, lalu memverifikasi Karton tekstil dan Rak lipat sesuai urutan LIFO dengan kode QR dari aplikasi. Setelah Gudang menekan Selesaikan bongkar, progres mencapai 2/2 dan status menjadi Bongkar selesai. SH-8 tampil Selesai di Distribusi Admin dan Riwayat Pengemudi. Kamera Web tidak digunakan pada dua verifikasi ini.
+- DevTools sesi Admin merekam empat frame masuk postgres_changes bertipe UPDATE untuk SH-8. Waktu commit UTC untuk in_transit 15:52:30.931, arrived 15:52:41.919, unloading 15:52:59.199, dan completed 15:54:00.474 pada 2 Januari 2027. Admin menampilkan perubahan akhir tanpa reload. Bukti frame langsung membedakan event ini dari polling cadangan. DevTools juga merekam phx_leave keluar saat Admin berpindah dari Distribusi ke Beranda. Isolasi subscription lintas peran dan cleanup saat logout belum diverifikasi langsung.
+- Viewer cutaway Gudang menampilkan dua unit hijau pada progres 0/2, Karton tekstil biru dan Rak lipat hijau pada 1/2 setelah viewer dibuka ulang, lalu kedua unit biru pada 2/2. Pada scan pertama, panel detail unit muncul dan iframe berhenti di Memuat model GLB sampai viewer ditutup dan dibuka. Perbaikan mempertahankan iframe saat panel detail ditampilkan atau disembunyikan. Tes regresi viewer dan QR lulus 17 kasus.
+
+Build Web rilis setelah perbaikan berhasil. Dari Riwayat Pengemudi dengan SH-8 selesai, viewer AL-00010 menampilkan dua unit biru. Memilih Karton tekstil membuka panel detail dan menutupnya mengembalikan tampilan penuh. Model GLB tetap terlihat di kedua langkah. Transaksi bongkar tidak diulang setelah build karena SH-8 sudah selesai.
+
+| Kriteria | Status terbaru | Bukti atau sisa |
+| --- | --- | --- |
+| 2.4 AC-09 | PARTIAL | Gudang memverifikasi bongkar melalui isian kode QR. Kamera Web ke RPC masih belum diuji. |
+| 2.4 AC-35 | PARTIAL | Penghentian track kamera live saat ganti mode, navigasi, dan logout masih belum lengkap. |
+| 2.4 AC-37 | PASS | Warna loaded dan unloaded sesuai data AL-00010 live pada progres 0/2, 1/2, dan 2/2. Regresi pemilihan unit lulus pada build Web baru. |
+| 2.5 AC-19 | PARTIAL | Pemulihan pembacaan GPS Android setelah izin belum diverifikasi. |
+| 2.5 AC-21 | PARTIAL | Sampel GPS Android ke Supabase masih belum terverifikasi. Putaran ini memakai Web. |
+| 2.5 AC-24 | PASS | Empat frame masuk postgres_changes untuk SH-8 sampai ke Admin dari aksi Pengemudi dan Gudang. |
+| 2.5 AC-43 | PARTIAL | phx_leave terlihat saat meninggalkan Distribusi setelah SH-8 selesai. Bukti cleanup saat logout dan isolasi subscription live masih terbuka. |
+
+Register gabungan kini **300 PASS dan 5 PARTIAL dari 305 kriteria**. Phase 2.7 tetap PARTIAL. Checklist perangkat fisik tetap DEFERRED ke Phase 3.1. Status pengerjaan berhenti di Phase 2.7, tanpa push atau merge.
+
+## Phase 2.7 — Kamera Web, logout, dan isolasi Realtime
+
+### Kamera Web ke Supabase dev
+
+Pengujian memakai sesi Gudang di Flutter Web dan satu alokasi yang disetujui pengguna, AL-00011, berisi satu Karton tekstil pada Box Truck Pasteur. Probe lokal memasok gambar QR lewat MediaStream video sintetis. Decoder QR, callback Flutter, autentikasi, dan RPC menggunakan jalur aplikasi. Kamera fisik tidak digunakan.
+
+Scan dari stream memicu verify_qr_loading_scan dan verify_qr_unloading_scan dengan HTTP 200. Hitungan muat dan bongkar masing-masing mencapai 1/1. Bingkai QR yang tetap terlihat memicu verifikasi ulang tanpa menambah hitungan. Alokasi mencapai Bongkar selesai lewat jalur demo dan tidak lagi muncul sebagai alokasi terkonfirmasi aktif. Riwayat QA dipertahankan.
+
+Track virtual berubah dari live ke ended saat berpindah mode Muat ke Bongkar, meninggalkan Loading, menekan Tutup kamera, dan menyelesaikan bongkar ketika kamera masih aktif. Sebelum perbaikan, kembali ke tab Loading sempat memicu upaya membuka ulang kamera secara otomatis. QrLoadingScreen kini mereset pilihan kamera ketika tab menjadi tidak aktif. Logout langsung ketika kamera sedang aktif belum diuji. Pengujian itu tidak diulang pada AL-00011 karena alokasi sudah selesai dan kontrol kamera sudah tidak tersedia.
+
+### Logout dan isolasi Realtime
+
+Pada sesi Admin, Distribusi membuka satu channel. Perpindahan ke Profil mengirim satu phx_leave. Setelah logout, aplikasi diarahkan ke Masuk. Probe menunjukkan socket berakhir pada readyState 3, dengan satu close dan tanpa join baru. Channel sudah dilepas pada perpindahan ke Profil sebelum logout. Koneksi fisik sempat terbuka sesaat sebelum tertutup.
+
+Sesi Pengemudi membuka satu subscription pada Riwayat. Percobaan membuka Distribusi Admin dialihkan ke Beranda Pengemudi, merekam satu leave dan tidak menambah join. Sesi Gudang yang mencoba rute sama dialihkan ke Beranda Gudang dengan nol join Realtime. Ini menguji pemisahan rute dan subscription aplikasi. Suite SQL PGlite untuk RLS pengiriman dan lokasi menolak akses pengemudi yang berbeda dari pengemudi yang ditugaskan. Bukti negatif pengiriman frame WebSocket Supabase antara dua akun Pengemudi berbeda masih belum diperoleh. Sesi demo yang digunakan hanya menyediakan satu akun Pengemudi dan pengujian tidak membuat pengiriman baru.
+
+| Kriteria | Status terbaru | Bukti atau sisa |
+| --- | --- | --- |
+| 2.4 AC-09 | PASS | Kamera virtual Web mendekode label unit dan menjalankan RPC muat serta bongkar Supabase live, masing-masing mencapai 1/1. |
+| 2.4 AC-35 | PARTIAL | Track berhenti saat ganti mode, navigasi, tutup, dan selesai bongkar. Logout langsung dengan kamera aktif belum diuji. |
+| 2.5 AC-43 | PARTIAL | Leave dan penutupan socket pada alur logout terbukti. Rute antarperan terpisah. Isolasi frame antar akun Pengemudi masih perlu pengujian live berpasangan. |
+| 2.5 AC-19 dan AC-21 | PARTIAL | Dua verifikasi GPS Android berada di luar putaran Web ini. |
+
+Register gabungan menjadi **301 PASS dan 4 PARTIAL dari 305 kriteria**. Phase 2.7 masih PARTIAL. Pengujian perangkat fisik tetap DEFERRED ke Phase 3.1 dan Phase 2.8 belum dimulai.
+
+Regresi setelah perbaikan lulus 16 tes Flutter untuk QR dan tracking, termasuk tes bahwa kamera tetap mati ketika kembali ke Loading. Enam suite SQL PGlite lulus. Build Web rilis berhasil dan dibuka kembali pada URL reguler oleh sesi Gudang dan Pengemudi. Probe lokal telah dilepas dari build. Sesi Admin yang dipakai untuk uji logout ditinggalkan pada halaman masuk. Tidak ada push atau merge.

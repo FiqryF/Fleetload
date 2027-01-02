@@ -30,6 +30,7 @@ class AllocationScreen extends ConsumerStatefulWidget {
 
 class _AllocationScreenState extends ConsumerState<AllocationScreen> {
   int _modeIndex = 0; // 0 = Planner, 1 = History
+  int _wizardStep = 0; // 0 = Armada, 1 = Muatan, 2 = Hasil 3D
   String? _selectedFleetId;
   final Map<String, int> _selectedQuantities = {};
   String _cargoQuery = '';
@@ -163,6 +164,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                 allocationId: existingDraftId,
                 allocationCode: existingCode,
               );
+        _wizardStep = 2;
         _computing = false;
       });
       _setNotice(
@@ -214,26 +216,159 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
         (res.fleetSnapshot['vehicle_name'] ?? 'Armada') as String;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Konfirmasi alokasi muatan?'),
-        content: Text(
-          'Armada: $vehicleName\n'
-          'Unit teralokasi: ${res.totalAllocatedQuantity} dari ${res.totalSelectedQuantity}\n'
-          'Utilisasi volume: ${quantityText(res.volumeUtilizationPercent)}%\n'
-          'Utilisasi berat: ${quantityText(res.weightUtilizationPercent)}%\n\n'
-          'Server akan memvalidasi ulang batas ruang, tabrakan 3D, aturan tumpuk, dan reservasi kuantitas secara atomik.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
+      builder: (ctx) {
+        final t = Theme.of(ctx).textTheme;
+        return AlertDialog(
+          constraints: const BoxConstraints(maxWidth: 440),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 10),
+          contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+          title: Row(
+            children: [
+              const Icon(
+                Icons.verified_outlined,
+                color: FleetColors.red,
+                size: 24,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Konfirmasi alokasi muatan',
+                  style: t.titleLarge,
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Konfirmasi'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: FleetColors.background,
+                  borderRadius: FleetRadius.control,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Armada',
+                        style: t.labelSmall?.copyWith(color: FleetColors.muted),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        vehicleName,
+                        style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: Divider(height: 1, color: Color(0xFFE3DFD8)),
+                      ),
+                      Text(
+                        'Unit teralokasi',
+                        style: t.labelSmall?.copyWith(color: FleetColors.muted),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${res.totalAllocatedQuantity} / ${res.totalSelectedQuantity} unit',
+                        style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Utilisasi volume',
+                                  style: t.labelSmall?.copyWith(
+                                    color: FleetColors.muted,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${quantityText(res.volumeUtilizationPercent)}%',
+                                  style: t.titleMedium?.copyWith(
+                                    color: FleetColors.redDark,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Utilisasi berat',
+                                  style: t.labelSmall?.copyWith(
+                                    color: FleetColors.muted,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${quantityText(res.weightUtilizationPercent)}%',
+                                  style: t.titleMedium?.copyWith(
+                                    color: FleetColors.green,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Server akan memvalidasi ulang batas ruang, tabrakan 3D, aturan tumpuk, dan reservasi kuantitas secara atomik.',
+                style: t.bodySmall?.copyWith(color: FleetColors.muted),
+              ),
+            ],
           ),
-        ],
-      ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: FleetSpace.sm),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Konfirmasi'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true) return;
 
@@ -315,6 +450,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
         _result = detail;
         _selectedFleetId = detail.fleetId;
         _modeIndex = 0;
+        _wizardStep = 2;
         _submitting = false;
       });
     } catch (error) {
@@ -328,6 +464,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     setState(() {
       _result = null;
       _selectedQuantities.clear();
+      _wizardStep = 0;
       _notice = null;
     });
   }
@@ -469,21 +606,34 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
             .firstOrNull ??
         fleets.firstOrNull;
 
+    final effectiveStep = lockedResult ? 2 : _wizardStep.clamp(0, 2);
+    final canVisitCargo = !lockedResult && selectedFleetRec != null;
+    final canVisitResult = _result != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Focal live 3D vehicle preview before calculation (strictly empty compartment, zero fake cargo).
-        if (_result == null && previewFleet != null) ...[
-          AllocationViewerPanel(
-            accountId: widget.accountId,
-            initialVehicleType: previewFleet.category,
-            showVehicleSwitcher: false,
-            readOnly: true,
-          ),
-          const SizedBox(height: FleetSpace.xl),
-        ],
-        if (!lockedResult) ...[
-          _StepHeader(
+        _WizardStepBar(
+          currentStep: effectiveStep,
+          canTapStep: (step) => switch (step) {
+            0 => !lockedResult,
+            1 => canVisitCargo,
+            _ => canVisitResult,
+          },
+          onStepTap: (step) => setState(() => _wizardStep = step),
+        ),
+        const SizedBox(height: FleetSpace.lg),
+        if (effectiveStep == 0 && !lockedResult) ...[
+          if (previewFleet != null) ...[
+            AllocationViewerPanel(
+              accountId: widget.accountId,
+              initialVehicleType: previewFleet.category,
+              showVehicleSwitcher: false,
+              readOnly: true,
+            ),
+            const SizedBox(height: FleetSpace.xl),
+          ],
+          const _StepHeader(
             step: '01',
             title: 'Pilih armada',
             subtitle: 'Pilih kendaraan aktif dengan ruang angkut tersedia.',
@@ -518,7 +668,65 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
                 ],
               ),
             ),
-          const SizedBox(height: FleetSpace.xxl),
+          const SizedBox(height: FleetSpace.xl),
+          FilledButton.icon(
+            onPressed: selectedFleetRec == null
+                ? null
+                : () => setState(() => _wizardStep = 1),
+            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+            label: const Text('Selanjutnya: Pilih muatan'),
+          ),
+        ] else if (effectiveStep == 1 && !lockedResult) ...[
+          if (selectedFleetRec != null) ...[
+            FleetBentoTile(
+              color: FleetColors.redWash,
+              elevated: false,
+              padding: const EdgeInsets.symmetric(
+                horizontal: FleetSpace.md,
+                vertical: 12,
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_shipping_outlined,
+                    color: FleetColors.redDark,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${selectedFleetRec.name} · ${selectedFleetRec.code}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: FleetColors.redDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        Text(
+                          '${quantityText(selectedFleetRec.number('cargo_length_cm'), decimals: 0)}×'
+                          '${quantityText(selectedFleetRec.number('cargo_width_cm'), decimals: 0)}×'
+                          '${quantityText(selectedFleetRec.number('cargo_height_cm'), decimals: 0)} cm · '
+                          'Maks ${quantityText(selectedFleetRec.number('max_payload_kg'))} kg',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: FleetColors.redDark),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _wizardStep = 0),
+                    child: const Text('Ubah'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: FleetSpace.lg),
+          ],
           _StepHeader(
             step: '02',
             title: 'Pilih muatan & kuantitas',
@@ -570,69 +778,101 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
             const EmptyPanel(
               icon: Icons.inventory_2_outlined,
               title: 'Tidak ada muatan tersedia',
-              description: 'Semua muatan sudah tereservasi penuh atau tidak cocok dengan filter.',
+              description:
+                  'Semua muatan sudah tereservasi penuh atau tidak cocok dengan filter.',
             )
           else
-            FleetPanel(
-              padding: const EdgeInsets.all(FleetSpace.md),
-              child: Column(
-                children: [
-                  for (final cargo in filteredCargos) ...[
-                    _CargoSelectorRow(
-                      cargo: cargo,
-                      reservedQty: reservations[cargo.id] ?? 0,
-                      selectedQty: _selectedQuantities[cargo.id] ?? 0,
-                      onChanged: (qty) => setState(() {
-                        if (qty <= 0) {
-                          _selectedQuantities.remove(cargo.id);
-                        } else {
-                          _selectedQuantities[cargo.id] = qty;
-                        }
-                      }),
-                    ),
-                    const Divider(height: FleetSpace.lg),
-                  ],
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final cargo in filteredCargos) ...[
+                  _CargoSelectorRow(
+                    cargo: cargo,
+                    reservedQty: reservations[cargo.id] ?? 0,
+                    selectedQty: _selectedQuantities[cargo.id] ?? 0,
+                    onChanged: (qty) => setState(() {
+                      if (qty <= 0) {
+                        _selectedQuantities.remove(cargo.id);
+                      } else {
+                        _selectedQuantities[cargo.id] = qty;
+                      }
+                    }),
+                  ),
+                  const SizedBox(height: FleetSpace.sm),
                 ],
-              ),
+              ],
             ),
           const SizedBox(height: FleetSpace.xl),
-          _StepHeader(
-            step: '03',
-            title: 'Jalankan alokasi 3D',
-            subtitle: 'Heuristik Extreme Point deterministik (pendekatan, bukan optimal matematis).',
-          ),
-          const SizedBox(height: FleetSpace.md),
-          Wrap(
-            spacing: FleetSpace.md,
-            runSpacing: FleetSpace.sm,
+          Row(
             children: [
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: _computing || _submitting
                     ? null
-                    : () => _compute(fleets, cargos, reservations),
-                icon: _computing
-                    ? const BusyIndicator(color: Colors.white)
-                    : const Icon(Icons.auto_awesome_mosaic_outlined),
-                label: Text(
-                  _computing
-                      ? 'Menghitung alokasi…'
-                      : (_result == null
-                            ? 'Hitung alokasi 3D'
-                            : 'Hitung ulang'),
+                    : () => setState(() => _wizardStep = 0),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                label: const Text('Kembali'),
+              ),
+              const SizedBox(width: FleetSpace.sm),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _computing || _submitting
+                      ? null
+                      : () => _compute(fleets, cargos, reservations),
+                  icon: _computing
+                      ? const BusyIndicator(color: Colors.white)
+                      : const Icon(Icons.auto_awesome_mosaic_outlined),
+                  label: Text(
+                    _computing
+                        ? 'Menghitung...'
+                        : (_result == null
+                              ? 'Hitung alokasi 3D'
+                              : 'Hitung ulang'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-              if (_result != null)
-                OutlinedButton(
-                  onPressed: _submitting ? null : _startNewAllocation,
-                  child: const Text('Reset pilihan'),
-                ),
             ],
           ),
-        ],
-        if (_result case final result?) ...[
-          const SizedBox(height: FleetSpace.xxl),
+        ] else if (_result case final result?) ...[
+          if (!lockedResult) ...[
+            Row(
+              children: [
+                Flexible(
+                  child: TextButton.icon(
+                    onPressed: _computing || _submitting
+                        ? null
+                        : () => setState(() => _wizardStep = 1),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text(
+                      'Ubah muatan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: FleetSpace.sm),
+                Flexible(
+                  child: OutlinedButton.icon(
+                    onPressed: _computing || _submitting
+                        ? null
+                        : () => _compute(fleets, cargos, reservations),
+                    icon: _computing
+                        ? const BusyIndicator()
+                        : const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text(
+                      'Hitung ulang',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: FleetSpace.sm),
+          ],
           _StepHeader(
-            step: '04',
+            step: '03',
             title: 'Tinjau hasil alokasi',
             subtitle: result.allocationCode == null
                 ? 'Hasil sementara (belum disimpan ke database).'
@@ -646,54 +886,109 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
           ),
           const SizedBox(height: FleetSpace.xl),
           _StepHeader(
-            step: '05',
-            title: 'Simpan atau konfirmasi',
-            subtitle: 'Draft tidak mereservasi muatan. Konfirmasi menjalankan validasi transaksi penuh di server.',
+            step: '04',
+            title: switch (result.status) {
+              AllocationStatus.draft => 'Simpan atau konfirmasi',
+              AllocationStatus.confirmed => 'Alokasi terkonfirmasi',
+              _ => 'Tindakan alokasi',
+            },
+            subtitle: switch (result.status) {
+              AllocationStatus.draft =>
+                'Draft tidak mereservasi muatan. Konfirmasi menjalankan validasi transaksi penuh di server.',
+              AllocationStatus.confirmed =>
+                'Muatan telah direservasi. Lanjutkan ke verifikasi QR atau buat alokasi baru.',
+              _ => 'Alokasi sudah final. Mulai alokasi baru jika diperlukan.',
+            },
           ),
           const SizedBox(height: FleetSpace.md),
-          Wrap(
-            spacing: FleetSpace.md,
-            runSpacing: FleetSpace.sm,
-            children: [
-              if (result.status == AllocationStatus.draft) ...[
-                OutlinedButton.icon(
-                  onPressed: _submitting ? null : _saveDraft,
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('Simpan draft'),
+          if (result.status == AllocationStatus.draft) ...[
+            FilledButton.icon(
+              onPressed: _submitting ? null : _confirm,
+              icon: _submitting
+                  ? const BusyIndicator(color: Colors.white)
+                  : const Icon(Icons.verified_outlined),
+              label: const Text('Konfirmasi alokasi'),
+            ),
+            const SizedBox(height: FleetSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _submitting ? null : _saveDraft,
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: const Text(
+                      'Simpan draft',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-                FilledButton.icon(
-                  onPressed: _submitting ? null : _confirm,
-                  icon: _submitting
-                      ? const BusyIndicator(color: Colors.white)
-                      : const Icon(Icons.verified_outlined),
-                  label: const Text('Konfirmasi alokasi'),
+                if (result.allocationId != null) ...[
+                  const SizedBox(width: FleetSpace.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _submitting ? null : _cancel,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: FleetColors.redDark,
+                        side: const BorderSide(color: FleetColors.warm),
+                      ),
+                      icon: const Icon(Icons.cancel_outlined, size: 18),
+                      label: const Text(
+                        'Batalkan alokasi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ] else if (result.status == AllocationStatus.confirmed) ...[
+            FilledButton.icon(
+              onPressed: () => widget.role == UserRole.admin
+                  ? context.push(rolePath(widget.role, 'loading'))
+                  : context.go(rolePath(widget.role, 'loading')),
+              icon: const Icon(Icons.qr_code_scanner_outlined),
+              label: const Text('Buka Verifikasi QR'),
+            ),
+            const SizedBox(height: FleetSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _startNewAllocation,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text(
+                      'Buat alokasi baru',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: FleetSpace.sm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _submitting ? null : _cancel,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: FleetColors.redDark,
+                      side: const BorderSide(color: FleetColors.warm),
+                    ),
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text(
+                      'Batalkan alokasi',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ],
-              if (result.allocationId != null &&
-                  result.status == AllocationStatus.confirmed)
-                FilledButton.icon(
-                  onPressed: () => widget.role == UserRole.admin
-                      ? context.push(rolePath(widget.role, 'loading'))
-                      : context.go(rolePath(widget.role, 'loading')),
-                  icon: const Icon(Icons.qr_code_scanner_outlined),
-                  label: const Text('Buka Verifikasi QR'),
-                ),
-              if (result.allocationId != null &&
-                  result.status != AllocationStatus.cancelled &&
-                  result.status != AllocationStatus.fulfilled)
-                OutlinedButton.icon(
-                  onPressed: _submitting ? null : _cancel,
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: const Text('Batalkan alokasi'),
-                ),
-              if (lockedResult)
-                FilledButton.icon(
-                  onPressed: _startNewAllocation,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Buat alokasi baru'),
-                ),
-            ],
-          ),
+            ),
+          ] else
+            FilledButton.icon(
+              onPressed: _startNewAllocation,
+              icon: const Icon(Icons.add),
+              label: const Text('Buat alokasi baru'),
+            ),
         ],
       ],
     );
@@ -806,6 +1101,118 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     final d = local.day.toString().padLeft(2, '0');
     final m = local.month.toString().padLeft(2, '0');
     return '$d/$m/${local.year}';
+  }
+}
+
+class _WizardStepBar extends StatelessWidget {
+  const _WizardStepBar({
+    required this.currentStep,
+    required this.canTapStep,
+    required this.onStepTap,
+  });
+
+  final int currentStep;
+  final bool Function(int step) canTapStep;
+  final ValueChanged<int> onStepTap;
+
+  static const _steps = ['Armada', 'Muatan', 'Hasil'];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: FleetColors.surface,
+        borderRadius: FleetRadius.pill,
+        boxShadow: FleetShadows.bento,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          children: [
+            for (var i = 0; i < _steps.length; i++) ...[
+              if (i > 0)
+                Container(
+                  width: 14,
+                  height: 1.5,
+                  color: i <= currentStep
+                      ? FleetColors.red
+                      : const Color(0xFFE3DFD8),
+                ),
+              Expanded(
+                child: Material(
+                  color: i == currentStep
+                      ? FleetColors.ink
+                      : i < currentStep
+                      ? FleetColors.redWash
+                      : Colors.transparent,
+                  borderRadius: FleetRadius.pill,
+                  child: InkWell(
+                    onTap: canTapStep(i) ? () => onStepTap(i) : null,
+                    borderRadius: FleetRadius.pill,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i == currentStep
+                                  ? FleetColors.red
+                                  : i < currentStep
+                                  ? FleetColors.redDark
+                                  : const Color(0xFFE3DFD8),
+                            ),
+                            child: Center(
+                              child: Text(
+                                '${i + 1}',
+                                style: text.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  color: i <= currentStep
+                                      ? Colors.white
+                                      : FleetColors.muted,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _steps[i],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelMedium?.copyWith(
+                                color: i == currentStep
+                                    ? Colors.white
+                                    : i < currentStep
+                                    ? FleetColors.redDark
+                                    : canTapStep(i)
+                                    ? FleetColors.ink
+                                    : FleetColors.muted,
+                                fontWeight: i == currentStep
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -941,76 +1348,194 @@ class _CargoSelectorRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final totalQty = cargo.number('quantity').toInt();
     final available = totalQty - reservedQty;
+    final selected = selectedQty > 0;
     final text = Theme.of(context).textTheme;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Checkbox(
-          value: selectedQty > 0,
-          onChanged: (checked) => onChanged(checked == true ? available : 0),
+    return Material(
+      color: selected ? const Color(0xFFFDF6F5) : FleetColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: FleetRadius.panel,
+        side: BorderSide(
+          color: selected ? FleetColors.red : const Color(0xFFEBE8E3),
+          width: selected ? 1.5 : 1,
         ),
-        Expanded(
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(selected ? 0 : available),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 12, 12, 12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('${cargo.name} (${cargo.code})', style: text.titleMedium),
-              const SizedBox(height: FleetSpace.xs),
-              Text(
-                '${quantityText(cargo.number('length_cm'), decimals: 0)}×'
-                '${quantityText(cargo.number('width_cm'), decimals: 0)}×'
-                '${quantityText(cargo.number('height_cm'), decimals: 0)} cm · '
-                '${quantityText(cargo.number('weight_kg'))} kg/unit · '
-                'Tersedia $available dari $totalQty unit',
-                style: text.bodySmall?.copyWith(color: FleetColors.muted),
-              ),
-              const SizedBox(height: FleetSpace.xs),
-              Wrap(
-                spacing: FleetSpace.xs,
-                runSpacing: FleetSpace.xs,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  if (cargo.flag('is_fragile'))
-                    const FleetStatus('Pecah belah', tone: StatusTone.warning),
-                  if (!cargo.flag('is_stackable'))
-                    const FleetStatus('Non-tumpuk', tone: StatusTone.neutral),
-                  if (!cargo.flag('allow_rotation'))
-                    const FleetStatus('Tanpa rotasi', tone: StatusTone.neutral),
+                  Checkbox(
+                    value: selected,
+                    activeColor: FleetColors.red,
+                    onChanged: (checked) =>
+                        onChanged(checked == true ? available : 0),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          cargo.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: FleetColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          cargo.code,
+                          style: text.labelSmall?.copyWith(
+                            color: FleetColors.redDark,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: FleetSpace.sm),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? FleetColors.redWash
+                          : const Color(0xFFF3F1ED),
+                      borderRadius: FleetRadius.pill,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Kurangi ${cargo.name}',
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(6),
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          onPressed: selectedQty > 0
+                              ? () => onChanged(selectedQty - 1)
+                              : null,
+                          icon: const Icon(Icons.remove_rounded, size: 17),
+                        ),
+                        SizedBox(
+                          width: 24,
+                          child: Text(
+                            selectedQty.toString(),
+                            textAlign: TextAlign.center,
+                            style: text.labelLarge?.copyWith(
+                              color: selected
+                                  ? FleetColors.redDark
+                                  : FleetColors.ink,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tambah ${cargo.name}',
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(6),
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          onPressed: selectedQty < available
+                              ? () => onChanged(selectedQty + 1)
+                              : null,
+                          icon: const Icon(Icons.add_rounded, size: 17),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 48, top: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${quantityText(cargo.number('length_cm'), decimals: 0)}×'
+                      '${quantityText(cargo.number('width_cm'), decimals: 0)}×'
+                      '${quantityText(cargo.number('height_cm'), decimals: 0)} cm · '
+                      '${quantityText(cargo.number('weight_kg'))} kg/unit · '
+                      'Sisa $available/$totalQty',
+                      style: text.bodySmall?.copyWith(
+                        color: FleetColors.muted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    if (cargo.flag('is_fragile') ||
+                        !cargo.flag('is_stackable') ||
+                        !cargo.flag('allow_rotation')) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        children: [
+                          if (cargo.flag('is_fragile'))
+                            const _CompactTag(
+                              'Pecah belah',
+                              tone: StatusTone.warning,
+                            ),
+                          if (!cargo.flag('is_stackable'))
+                            const _CompactTag(
+                              'Non-tumpuk',
+                              tone: StatusTone.error,
+                            ),
+                          if (!cargo.flag('allow_rotation'))
+                            const _CompactTag('Tanpa rotasi'),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: FleetSpace.sm),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Kurangi ${cargo.name}',
-              onPressed: selectedQty > 0
-                  ? () => onChanged(selectedQty - 1)
-                  : null,
-              icon: const Icon(Icons.remove_circle_outline),
-            ),
-            SizedBox(
-              width: 28,
-              child: Text(
-                selectedQty.toString(),
-                textAlign: TextAlign.center,
-                style: text.titleMedium?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Tambah ${cargo.name}',
-              onPressed: selectedQty < available
-                  ? () => onChanged(selectedQty + 1)
-                  : null,
-              icon: const Icon(Icons.add_circle_outline),
-            ),
-          ],
+      ),
+    );
+  }
+}
+
+class _CompactTag extends StatelessWidget {
+  const _CompactTag(this.label, {this.tone = StatusTone.neutral});
+  final String label;
+  final StatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = switch (tone) {
+      StatusTone.neutral => (FleetColors.inkSoft, FleetColors.alternate),
+      StatusTone.success => (const Color(0xFF1F5132), const Color(0xFFE4F1E7)),
+      StatusTone.warning => (const Color(0xFF6B4204), const Color(0xFFFBF0D6)),
+      StatusTone.error => (FleetColors.redDark, FleetColors.redWash),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(color: bg, borderRadius: FleetRadius.pill),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            fontSize: 10.5,
+            color: fg,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -1032,12 +1557,14 @@ class _ResultSummarySection extends StatefulWidget {
 
 class _ResultSummarySectionState extends State<_ResultSummarySection> {
   String? _selectedPlacementId;
+  bool _showAllPlacements = false;
 
   @override
   void didUpdateWidget(covariant _ResultSummarySection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.result != widget.result) {
       _selectedPlacementId = null;
+      _showAllPlacements = false;
     }
   }
 
@@ -1149,66 +1676,128 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                   style: text.bodySmall?.copyWith(color: FleetColors.muted),
                 ),
                 const SizedBox(height: FleetSpace.md),
-                for (final unit in result.allocatedUnits) ...[
-                  InkWell(
-                    borderRadius: FleetRadius.control,
-                    onTap: () => setState(
-                      () => _selectedPlacementId =
-                          _selectedPlacementId == unit.placementId
-                          ? null
-                          : unit.placementId,
-                    ),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _selectedPlacementId == unit.placementId
-                            ? FleetColors.redWash
-                            : null,
+                for (final unit in (_showAllPlacements
+                    ? result.allocatedUnits
+                    : result.allocatedUnits.take(10).toList(growable: false))) ...[
+                  Builder(
+                    builder: (_) {
+                      final isSel = _selectedPlacementId == unit.placementId;
+                      return InkWell(
                         borderRadius: FleetRadius.control,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: FleetSpace.xs,
-                          vertical: FleetSpace.xs,
+                        onTap: () => setState(
+                          () => _selectedPlacementId = isSel
+                              ? null
+                              : unit.placementId,
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 40,
-                              child: Text(
-                                '#${unit.loadingOrder}',
-                                style: text.labelLarge?.copyWith(
-                                  color: FleetColors.red,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: isSel ? FleetColors.redWash : null,
+                            borderRadius: FleetRadius.control,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: FleetSpace.xs,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: isSel
+                                        ? FleetColors.red
+                                        : FleetColors.redWash,
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(9),
+                                    ),
+                                  ),
+                                  child: SizedBox(
+                                    width: 36,
+                                    height: 36,
+                                    child: Center(
+                                      child: Text(
+                                        '#${unit.loadingOrder}',
+                                        style: text.labelSmall?.copyWith(
+                                          color: isSel
+                                              ? Colors.white
+                                              : FleetColors.redDark,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${unit.cargoName} (${unit.cargoCode} · unit ${unit.cargoUnitIndex})',
-                                    style: text.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                const SizedBox(width: FleetSpace.sm),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 2,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            unit.cargoName,
+                                            style: text.bodyMedium?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          _CompactTag(
+                                            '${unit.cargoCode} · #${unit.cargoUnitIndex}',
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '(${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
+                                        '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
+                                        '${unit.orientation.code} · ${quantityText(unit.weightKg)} kg',
+                                        style: text.bodySmall?.copyWith(
+                                          color: FleetColors.muted,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    '(${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
-                                    '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
-                                    '${unit.orientation.code} · ${quantityText(unit.weightKg)} kg',
-                                    style: text.bodySmall?.copyWith(
-                                      color: FleetColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
+                      );
+                    },
+                  ),
+                  const Divider(height: FleetSpace.md),
+                ],
+                if (result.allocatedUnits.length > 10) ...[
+                  const SizedBox(height: FleetSpace.xs),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(
+                        () => _showAllPlacements = !_showAllPlacements,
+                      ),
+                      icon: Icon(
+                        _showAllPlacements
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _showAllPlacements
+                            ? 'Ringkas (10 teratas)'
+                            : 'Tampilkan semua (${result.allocatedUnits.length} unit)',
                       ),
                     ),
                   ),
-                  const Divider(height: FleetSpace.md),
                 ],
               ],
             ),

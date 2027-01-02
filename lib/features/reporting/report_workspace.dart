@@ -139,113 +139,263 @@ class _ReportWorkspaceState extends ConsumerState<ReportWorkspace> {
                 ],
               ),
               const SizedBox(height: FleetSpace.md),
-              Wrap(
-                spacing: FleetSpace.sm,
-                runSpacing: FleetSpace.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  PopupMenuButton<int>(
-                    tooltip: 'Filter tanggal',
-                    onSelected: _dates,
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: -1, child: Text('Semua tanggal')),
-                      PopupMenuItem(value: 1, child: Text('Hari ini')),
-                      PopupMenuItem(value: 7, child: Text('7 hari terakhir')),
-                      PopupMenuItem(value: 30, child: Text('30 hari terakhir')),
-                      PopupMenuItem(value: 0, child: Text('Rentang khusus')),
-                    ],
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: FleetColors.alternate,
-                        borderRadius: FleetRadius.pill,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              size: 16,
-                              color: FleetColors.ink,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _from == null
-                                  ? '${_type.dateLabel} · Semua'
-                                  : '$_from s/d $_through WIB',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(color: FleetColors.ink),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: wide ? 185 : double.infinity,
-                    child: DropdownButtonFormField<String?>(
-                      initialValue: _status,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Status',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                      onChanged: (v) => _apply(() => _status = v),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Semua status'),
-                        ),
-                        for (final s in _type.statuses)
-                          DropdownMenuItem<String?>(
-                            value: s,
-                            child: Text(statusLabel(s)),
-                          ),
+              if (wide)
+                Wrap(
+                  spacing: FleetSpace.sm,
+                  runSpacing: FleetSpace.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    PopupMenuButton<int>(
+                      tooltip: 'Filter tanggal',
+                      onSelected: _dates,
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: -1, child: Text('Semua tanggal')),
+                        PopupMenuItem(value: 1, child: Text('Hari ini')),
+                        PopupMenuItem(value: 7, child: Text('7 hari terakhir')),
+                        PopupMenuItem(value: 30, child: Text('30 hari terakhir')),
+                        PopupMenuItem(value: 0, child: Text('Rentang khusus')),
                       ],
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: FleetColors.alternate,
+                          borderRadius: FleetRadius.pill,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 16,
+                                color: FleetColors.ink,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _from == null
+                                    ? '${_type.dateLabel} · Semua'
+                                    : '$_from s/d $_through WIB',
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(color: FleetColors.ink),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  if (vehicles.isNotEmpty)
                     SizedBox(
-                      width: wide ? 210 : double.infinity,
+                      width: 185,
                       child: DropdownButtonFormField<String?>(
+                        initialValue: _status,
                         isExpanded: true,
-                        initialValue: _vehicle,
                         decoration: const InputDecoration(
-                          labelText: 'Armada',
+                          labelText: 'Status',
                           contentPadding: EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 10,
                           ),
                         ),
-                        onChanged: (v) => _apply(() => _vehicle = v),
+                        onChanged: (v) => _apply(() => _status = v),
                         items: [
                           const DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('Semua armada'),
+                            child: Text('Semua status'),
                           ),
-                          for (final row in vehicles)
+                          for (final s in _type.statuses)
                             DropdownMenuItem<String?>(
-                              value: row['id'] as String,
-                              child: Text(
-                                '${row['fleet_code']} · ${row['vehicle_name']}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              value: s,
+                              child: Text(statusLabel(s)),
                             ),
                         ],
                       ),
                     ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: wide ? 260 : double.infinity,
+                    if (vehicles.isNotEmpty)
+                      SizedBox(
+                        width: 210,
+                        child: DropdownButtonFormField<String?>(
+                          isExpanded: true,
+                          initialValue: _vehicle,
+                          decoration: const InputDecoration(
+                            labelText: 'Armada',
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                          onChanged: (v) => _apply(() => _vehicle = v),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Semua armada'),
+                            ),
+                            for (final row in vehicles)
+                              DropdownMenuItem<String?>(
+                                value: row['id'] as String,
+                                child: Text(
+                                  '${row['fleet_code']} · ${row['vehicle_name']}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    SizedBox(
+                      width: 260,
+                      child: TextField(
+                        controller: _search,
+                        maxLength: 120,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (v) => _apply(() => _query = v.trim()),
+                        decoration: InputDecoration(
+                          labelText: 'Cari laporan',
+                          counterText: '',
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          suffixIcon: IconButton(
+                            tooltip: 'Cari',
+                            onPressed: () =>
+                                _apply(() => _query = _search.text.trim()),
+                            icon: const Icon(Icons.search),
+                          ),
+                        ),
+                      ),
                     ),
-                    child: TextField(
+                  ],
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PopupMenuButton<int>(
+                        tooltip: 'Filter tanggal',
+                        onSelected: _dates,
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: -1,
+                            child: Text('Semua tanggal'),
+                          ),
+                          PopupMenuItem(value: 1, child: Text('Hari ini')),
+                          PopupMenuItem(
+                            value: 7,
+                            child: Text('7 hari terakhir'),
+                          ),
+                          PopupMenuItem(
+                            value: 30,
+                            child: Text('30 hari terakhir'),
+                          ),
+                          PopupMenuItem(value: 0, child: Text('Rentang khusus')),
+                        ],
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: FleetColors.alternate,
+                            borderRadius: FleetRadius.pill,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                  color: FleetColors.ink,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _from == null
+                                        ? '${_type.dateLabel} · Semua'
+                                        : '$_from s/d $_through WIB',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(color: FleetColors.ink),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: FleetSpace.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String?>(
+                            initialValue: _status,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Status',
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                            ),
+                            onChanged: (v) => _apply(() => _status = v),
+                            items: [
+                              const DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text('Semua'),
+                              ),
+                              for (final s in _type.statuses)
+                                DropdownMenuItem<String?>(
+                                  value: s,
+                                  child: Text(
+                                    statusLabel(s),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (vehicles.isNotEmpty) ...[
+                          const SizedBox(width: FleetSpace.sm),
+                          Expanded(
+                            child: DropdownButtonFormField<String?>(
+                              isExpanded: true,
+                              initialValue: _vehicle,
+                              decoration: const InputDecoration(
+                                labelText: 'Armada',
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                              ),
+                              onChanged: (v) => _apply(() => _vehicle = v),
+                              items: [
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('Semua'),
+                                ),
+                                for (final row in vehicles)
+                                  DropdownMenuItem<String?>(
+                                    value: row['id'] as String,
+                                    child: Text(
+                                      '${row['fleet_code']} · ${row['vehicle_name']}',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: FleetSpace.sm),
+                    TextField(
                       controller: _search,
                       maxLength: 120,
                       textInputAction: TextInputAction.search,
@@ -265,9 +415,8 @@ class _ReportWorkspaceState extends ConsumerState<ReportWorkspace> {
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -313,35 +462,50 @@ class _ReportWorkspaceState extends ConsumerState<ReportWorkspace> {
             ],
           ),
           const SizedBox(height: FleetSpace.md),
-          Wrap(
-            spacing: FleetSpace.sm,
-            runSpacing: FleetSpace.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              FilledButton.icon(
-                onPressed: total > 0 && !_exporting
-                    ? () => _export(false)
-                    : null,
-                icon: const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Unduh CSV'),
-              ),
-              OutlinedButton.icon(
-                onPressed: total > 0 && !_exporting
-                    ? () => _export(true)
-                    : null,
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('Cetak PDF'),
-              ),
-              if (_exporting)
-                const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: total > 0 && !_exporting
+                      ? () => _export(false)
+                      : null,
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: const Text(
+                    'Unduh CSV',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              IconButton(
-                onPressed: () => ref.invalidate(provider),
-                tooltip: 'Muat ulang laporan',
-                icon: const Icon(Icons.refresh),
               ),
+              const SizedBox(width: FleetSpace.sm),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: total > 0 && !_exporting
+                      ? () => _export(true)
+                      : null,
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: const Text(
+                    'Cetak PDF',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: FleetSpace.xs),
+              if (_exporting)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                IconButton.outlined(
+                  onPressed: () => ref.invalidate(provider),
+                  tooltip: 'Muat ulang laporan',
+                  icon: const Icon(Icons.refresh, size: 20),
+                ),
             ],
           ),
           const SizedBox(height: FleetSpace.md),
@@ -448,8 +612,18 @@ class _MobileReportCard extends StatelessWidget {
   final ReportRow row;
   final List<ReportColumn> columns;
 
-  String _clean(Object? value, ReportColumn col) =>
-      col.format(value).replaceAll('—', '-').replaceAll('_', ' ');
+  String _clean(Object? value, ReportColumn col) {
+    final raw = col.format(value).replaceAll('—', '-').replaceAll('_', ' ');
+    if (col.key == 'type' && raw != '-' && raw.isNotEmpty) {
+      return raw
+          .split(' ')
+          .map(
+            (w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}',
+          )
+          .join(' ');
+    }
+    return raw;
+  }
 
   StatusTone _toneFor(String status) => switch (status.toLowerCase()) {
     'available' || 'completed' || 'confirmed' || 'fulfilled' || 'delivered' =>
@@ -468,14 +642,18 @@ class _MobileReportCard extends StatelessWidget {
         ? columns[1]
         : null;
     final statusCol = columns.where((c) => c.key == 'status').firstOrNull;
-    final detailCols = columns
-        .where(
-          (c) =>
-              c.key != titleCol.key &&
-              c.key != nameCol?.key &&
-              c.key != 'status',
-        )
-        .toList();
+    final detailCols = columns.where((c) {
+      if (c.key == titleCol.key || c.key == nameCol?.key || c.key == 'status') {
+        return false;
+      }
+      final val = _clean(row[c.key], c).trim();
+      // Hide empty placeholder percentage fields so cards stay scannable.
+      if (val == '-' &&
+          (c.label.contains('%') || c.key.contains('util') || c.key.contains('percent'))) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return FleetBentoTile(
       padding: const EdgeInsets.all(FleetSpace.lg),

@@ -105,6 +105,7 @@ class _DriverAllocationCard extends StatefulWidget {
 
 class _DriverAllocationCardState extends State<_DriverAllocationCard> {
   String? _selectedPlacementId;
+  bool _showAllPlacements = false;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +221,9 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
                 style: text.bodySmall?.copyWith(color: FleetColors.muted),
               ),
               const SizedBox(height: FleetSpace.md),
-              for (final unit in allocation.allocatedUnits) ...[
+              for (final unit in (_showAllPlacements
+                  ? allocation.allocatedUnits
+                  : allocation.allocatedUnits.take(10).toList(growable: false))) ...[
                 InkWell(
                   borderRadius: FleetRadius.control,
                   onTap: () => setState(
@@ -244,6 +247,26 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
                 ),
                 const Divider(height: FleetSpace.lg),
               ],
+              if (allocation.allocatedUnits.length > 10)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(
+                      () => _showAllPlacements = !_showAllPlacements,
+                    ),
+                    icon: Icon(
+                      _showAllPlacements
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _showAllPlacements
+                          ? 'Ringkas (10 teratas)'
+                          : 'Tampilkan semua (${allocation.allocatedUnits.length} unit)',
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
