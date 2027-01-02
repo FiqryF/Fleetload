@@ -104,31 +104,96 @@ class _DashboardContent extends StatelessWidget {
     final totalFleet = fleet.values.fold<num>(0, (sum, v) => sum + (v as num));
 
     final metrics = switch (role) {
-      UserRole.admin => <(String, String)>[
-        ('Armada aktif', number(totalFleet - amount(fleet, 'inactive'))),
-        ('Armada tersedia', number(amount(fleet, 'available'))),
-        ('Pengiriman aktif', number(activeShipments)),
-        ('Unit menunggu', number(amount(cargo, 'pending'))),
+      UserRole.admin => <FleetMetricItem>[
+        FleetMetricItem(
+          label: 'Armada aktif',
+          value: number(totalFleet - amount(fleet, 'inactive')),
+          icon: Icons.local_shipping_rounded,
+          gradient: FleetMetricGradients.red,
+        ),
+        FleetMetricItem(
+          label: 'Armada tersedia',
+          value: number(amount(fleet, 'available')),
+          icon: Icons.check_circle_outline_rounded,
+          gradient: FleetMetricGradients.green,
+        ),
+        FleetMetricItem(
+          label: 'Pengiriman aktif',
+          value: number(activeShipments),
+          icon: Icons.route_rounded,
+          gradient: FleetMetricGradients.charcoal,
+        ),
+        FleetMetricItem(
+          label: 'Unit menunggu',
+          value: number(amount(cargo, 'pending')),
+          icon: Icons.inventory_2_rounded,
+          gradient: FleetMetricGradients.amber,
+        ),
       ],
-      UserRole.warehouse => <(String, String)>[
-        ('Unit menunggu alokasi', number(amount(cargo, 'pending'))),
-        ('Armada tersedia', number(amount(fleet, 'available'))),
-        ('Alokasi terkonfirmasi', number(amount(allocations, 'confirmed'))),
-        ('Unit belum dimuat', number(amount(qr, 'pending'))),
-        ('Unit sudah dimuat', number(amount(qr, 'loaded'))),
-        ('Unit menunggu bongkar', number(amount(qr, 'pending_unloading'))),
-        ('Unit sudah dibongkar', number(amount(qr, 'unloaded'))),
+      UserRole.warehouse => <FleetMetricItem>[
+        FleetMetricItem(
+          label: 'Unit menunggu alokasi',
+          value: number(amount(cargo, 'pending')),
+          icon: Icons.schedule_rounded,
+          gradient: FleetMetricGradients.amber,
+        ),
+        FleetMetricItem(
+          label: 'Armada tersedia',
+          value: number(amount(fleet, 'available')),
+          icon: Icons.local_shipping_rounded,
+          gradient: FleetMetricGradients.green,
+        ),
+        FleetMetricItem(
+          label: 'Alokasi terkonfirmasi',
+          value: number(amount(allocations, 'confirmed')),
+          icon: Icons.verified_rounded,
+          gradient: FleetMetricGradients.charcoal,
+        ),
+        FleetMetricItem(
+          label: 'Unit belum dimuat',
+          value: number(amount(qr, 'pending')),
+          icon: Icons.inventory_2_rounded,
+          gradient: FleetMetricGradients.red,
+        ),
+        FleetMetricItem(
+          label: 'Unit sudah dimuat',
+          value: number(amount(qr, 'loaded')),
+          icon: Icons.upload_rounded,
+          gradient: FleetMetricGradients.green,
+        ),
+        FleetMetricItem(
+          label: 'Unit menunggu bongkar',
+          value: number(amount(qr, 'pending_unloading')),
+          icon: Icons.hourglass_bottom_rounded,
+          gradient: FleetMetricGradients.amber,
+        ),
+        FleetMetricItem(
+          label: 'Unit sudah dibongkar',
+          value: number(amount(qr, 'unloaded')),
+          icon: Icons.download_done_rounded,
+          gradient: FleetMetricGradients.charcoal,
+        ),
       ],
-      UserRole.driver => <(String, String)>[
-        ('Perjalanan aktif', number(activeShipments)),
-        ('Perjalanan selesai', number(amount(shipments, 'completed'))),
+      UserRole.driver => <FleetMetricItem>[
+        FleetMetricItem(
+          label: 'Perjalanan aktif',
+          value: number(activeShipments),
+          icon: Icons.route_rounded,
+          gradient: FleetMetricGradients.red,
+        ),
+        FleetMetricItem(
+          label: 'Perjalanan selesai',
+          value: number(amount(shipments, 'completed')),
+          icon: Icons.task_alt_rounded,
+          gradient: FleetMetricGradients.green,
+        ),
       ],
     };
 
     final text = Theme.of(context).textTheme;
     final sections = <Widget>[
       if (role == UserRole.admin) ...[
-        _CapacityBento(allocations: allocations),
+        _CapacityBento(allocations: allocations, qr: qr),
         _TrendBento(
           trend: trend,
           shipments: shipments,
@@ -379,7 +444,7 @@ class _DashboardContent extends StatelessWidget {
           ],
         ),
         const SizedBox(height: FleetSpace.xs),
-        FleetMetricSlab(metrics: metrics),
+        FleetMetricSlab.rich(items: metrics),
         const SizedBox(height: FleetSpace.md),
         LayoutBuilder(
           builder: (context, box) {
@@ -402,23 +467,48 @@ class _DashboardContent extends StatelessWidget {
 }
 
 class _CapacityBento extends StatelessWidget {
-  const _CapacityBento({required this.allocations});
+  const _CapacityBento({required this.allocations, required this.qr});
   final ReportRow allocations;
+  final ReportRow qr;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final volume = allocations['volume'] as num?;
     final weight = allocations['weight'] as num?;
+    final confirmed = amount(allocations, 'confirmed');
+    final draft = amount(allocations, 'draft');
+    final allocatedUnits = amount(allocations, 'allocated');
+    final unallocatedUnits = amount(allocations, 'unallocated');
+    final expectedQr = amount(qr, 'expected');
+    final loadedQr = amount(qr, 'loaded');
+
+    String remainingLabel(num val) {
+      final rem = (100 - val).clamp(0, 100);
+      return 'Sisa ${number(rem)}%';
+    }
+
     return FleetBentoTile(
       color: FleetColors.redWash,
       padding: const EdgeInsets.all(FleetSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Utilisasi alokasi aktif',
-            style: text.titleMedium?.copyWith(color: FleetColors.redDark),
+          Wrap(
+            spacing: FleetSpace.sm,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Utilisasi alokasi aktif',
+                style: text.titleMedium?.copyWith(color: FleetColors.redDark),
+              ),
+              FleetStatus(
+                '${number(confirmed)} terkonfirmasi',
+                tone: confirmed > 0 ? StatusTone.error : StatusTone.neutral,
+              ),
+            ],
           ),
           const SizedBox(height: FleetSpace.md),
           if (volume == null && weight == null)
@@ -433,23 +523,100 @@ class _CapacityBento extends StatelessWidget {
                 if (volume != null)
                   FleetRingGauge(
                     percent: volume.toDouble(),
-                    label: 'Volume',
+                    centerText: '${number(volume)}%',
+                    label: 'Volume terpakai',
+                    sublabel: remainingLabel(volume),
                     color: FleetColors.red,
-                    trackColor: Colors.white.withValues(alpha: 0.65),
+                    trackColor: Colors.white.withValues(alpha: 0.72),
                   ),
                 if (weight != null)
                   FleetRingGauge(
                     percent: weight.toDouble(),
-                    label: 'Berat',
+                    centerText: '${number(weight)}%',
+                    label: 'Berat terpakai',
+                    sublabel: remainingLabel(weight),
                     color: FleetColors.ink,
-                    trackColor: Colors.white.withValues(alpha: 0.65),
+                    trackColor: Colors.white.withValues(alpha: 0.72),
                   ),
               ],
             ),
+          const SizedBox(height: FleetSpace.md),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.82),
+              borderRadius: FleetRadius.control,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: FleetSpace.md,
+                vertical: 10,
+              ),
+              child: Row(
+                children: [
+                  _MiniStat(label: 'Draf', value: number(draft)),
+                  const _StatDivider(),
+                  _MiniStat(
+                    label: 'Teralokasi',
+                    value: '${number(allocatedUnits)} unit',
+                  ),
+                  const _StatDivider(),
+                  _MiniStat(
+                    label: unallocatedUnits > 0 ? 'Tertahan' : 'Dimuat QR',
+                    value: unallocatedUnits > 0
+                        ? '${number(unallocatedUnits)} unit'
+                        : '${number(loadedQr)}/${number(expectedQr)}',
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall?.copyWith(
+              color: FleetColors.ink,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelSmall?.copyWith(color: FleetColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 1,
+    height: 28,
+    color: const Color(0xFFE7DCD8),
+  );
 }
 
 class _TrendBento extends StatelessWidget {

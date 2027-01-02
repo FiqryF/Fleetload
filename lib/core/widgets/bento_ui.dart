@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
 import 'asset_catalog.dart';
 
@@ -374,20 +376,52 @@ class FleetFilterPill extends StatelessWidget {
   }
 }
 
+/// Gradient presets aligned with FleetLoad's industrial palette.
+abstract final class FleetMetricGradients {
+  static const red = <Color>[Color(0xFFC23B32), Color(0xFF76241F)];
+  static const green = <Color>[Color(0xFF4B9464), Color(0xFF285C3A)];
+  static const charcoal = <Color>[Color(0xFF3E3D3A), Color(0xFF1C1C1C)];
+  static const amber = <Color>[Color(0xFFD69428), Color(0xFF965E09)];
+}
+
+/// Typed metric entry with optional left gradient icon badge.
+class FleetMetricItem {
+  const FleetMetricItem({
+    required this.label,
+    required this.value,
+    this.icon,
+    this.gradient = FleetMetricGradients.red,
+  });
+
+  final String label;
+  final String value;
+  final IconData? icon;
+  final List<Color> gradient;
+}
+
 /// Unified Bento slab displaying metrics divided by clean hairlines.
 class FleetMetricSlab extends StatelessWidget {
-  const FleetMetricSlab({
+  FleetMetricSlab({
     super.key,
-    required this.metrics,
+    required List<(String label, String value)> metrics,
+    this.dark = false,
+  }) : items = [
+         for (final (label, value) in metrics)
+           FleetMetricItem(label: label, value: value),
+       ];
+
+  const FleetMetricSlab.rich({
+    super.key,
+    required this.items,
     this.dark = false,
   });
 
-  final List<(String label, String value)> metrics;
+  final List<FleetMetricItem> items;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    if (metrics.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
     final bg = dark ? FleetColors.ink : FleetColors.surface;
     final valueColor = dark ? Colors.white : FleetColors.ink;
@@ -402,9 +436,9 @@ class FleetMetricSlab extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, bounds) {
           final columns = bounds.maxWidth >= 680
-              ? (metrics.length <= 4 ? metrics.length : 4)
+              ? (items.length <= 4 ? items.length : 4)
               : 2;
-          final rows = (metrics.length / columns).ceil();
+          final rows = (items.length / columns).ceil();
           return Column(
             children: [
               for (var r = 0; r < rows; r++) ...[
@@ -416,35 +450,12 @@ class FleetMetricSlab extends StatelessWidget {
                       for (var c = 0; c < columns; c++) ...[
                         if (c > 0) VerticalDivider(width: 1, color: dividerColor),
                         Expanded(
-                          child: (r * columns + c) < metrics.length
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: FleetSpace.lg,
-                                    vertical: 14,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        metrics[r * columns + c].$2,
-                                        style: text.headlineSmall?.copyWith(
-                                          color: valueColor,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        metrics[r * columns + c].$1,
-                                        style: text.bodySmall?.copyWith(
-                                          color: labelColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                          child: (r * columns + c) < items.length
+                              ? _MetricCell(
+                                  item: items[r * columns + c],
+                                  valueColor: valueColor,
+                                  labelColor: labelColor,
+                                  text: text,
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -457,6 +468,83 @@ class FleetMetricSlab extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _MetricCell extends StatelessWidget {
+  const _MetricCell({
+    required this.item,
+    required this.valueColor,
+    required this.labelColor,
+    required this.text,
+  });
+
+  final FleetMetricItem item;
+  final Color valueColor;
+  final Color labelColor;
+  final TextTheme text;
+
+  @override
+  Widget build(BuildContext context) {
+    final textCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          item.value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.headlineSmall?.copyWith(
+            color: valueColor,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          item.label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: text.bodySmall?.copyWith(color: labelColor),
+        ),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: FleetSpace.md,
+        vertical: 14,
+      ),
+      child: item.icon == null
+          ? textCol
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: item.gradient,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: item.gradient.last.withValues(alpha: 0.24),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: Icon(item.icon, size: 20, color: Colors.white),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: textCol),
+              ],
+            ),
     );
   }
 }
@@ -550,8 +638,10 @@ class FleetRingGauge extends StatelessWidget {
     super.key,
     required this.percent,
     required this.label,
-    this.size = 76,
-    this.strokeWidth = 7,
+    this.centerText,
+    this.sublabel,
+    this.size = 82,
+    this.strokeWidth = 7.5,
     this.color = FleetColors.red,
     this.trackColor,
     this.dark = false,
@@ -559,6 +649,8 @@ class FleetRingGauge extends StatelessWidget {
 
   final double percent;
   final String label;
+  final String? centerText;
+  final String? sublabel;
   final double size;
   final double strokeWidth;
   final Color color;
@@ -585,12 +677,18 @@ class FleetRingGauge extends StatelessWidget {
               strokeWidth: strokeWidth,
             ),
             child: Center(
-              child: Text(
-                '${safe.round()}%',
-                style: text.titleSmall?.copyWith(
-                  color: dark ? Colors.white : FleetColors.ink,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    centerText ?? '${safe.round()}%',
+                    style: text.titleSmall?.copyWith(
+                      color: dark ? Colors.white : FleetColors.ink,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -602,8 +700,18 @@ class FleetRingGauge extends StatelessWidget {
           textAlign: TextAlign.center,
           style: text.labelMedium?.copyWith(
             color: dark ? FleetColors.warm : FleetColors.ink,
+            fontWeight: FontWeight.w700,
           ),
         ),
+        if (sublabel != null)
+          Text(
+            sublabel!,
+            textAlign: TextAlign.center,
+            style: text.labelSmall?.copyWith(
+              color: dark ? const Color(0xFFD5D2CC) : FleetColors.muted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
       ],
     );
   }
@@ -713,6 +821,652 @@ class FleetSectionHeader extends StatelessWidget {
         ),
         ?trailing,
       ],
+    );
+  }
+}
+
+/// Circular action descriptor used inside [FleetReferenceHero].
+class FleetHeroAction {
+  const FleetHeroAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+}
+
+/// Fresh role-aware hero inspired by modern fintech cards:
+/// full-bleed rounded-bottom container on mobile, role editorial photo with
+/// Charcoal-to-Industrial-Red gradient scrim, top utility circles, and bottom
+/// row of circular frosted quick actions + standout cream pill CTA.
+class FleetReferenceHero extends StatelessWidget {
+  const FleetReferenceHero({
+    super.key,
+    required this.photoKey,
+    required this.topLeading,
+    required this.title,
+    this.subtitle,
+    this.caption,
+    this.topActions = const [],
+    this.quickActions = const [],
+    this.primaryAction,
+    this.fullBleedTop = false,
+    this.minHeight = 228,
+    this.alignment = Alignment.center,
+  });
+
+  final String photoKey;
+  final Widget topLeading;
+  final String title;
+  final String? subtitle;
+  final String? caption;
+  final List<FleetHeroAction> topActions;
+  final List<FleetHeroAction> quickActions;
+  final ({String label, IconData icon, VoidCallback onTap})? primaryAction;
+  final bool fullBleedTop;
+  final double minHeight;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final typography = Theme.of(context).textTheme;
+    final radius = fullBleedTop
+        ? const BorderRadius.vertical(bottom: Radius.circular(34))
+        : const BorderRadius.all(Radius.circular(30));
+
+    final card = ClipRRect(
+      borderRadius: radius,
+      child: Container(
+        constraints: BoxConstraints(minHeight: minHeight),
+        decoration: BoxDecoration(
+          color: FleetColors.redDark,
+          borderRadius: radius,
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2876241F),
+              blurRadius: 28,
+              offset: Offset(0, 12),
+            ),
+            BoxShadow(
+              color: Color(0x141C1C1C),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                editorialPhotoAsset(photoKey),
+                fit: BoxFit.cover,
+                alignment: alignment,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => Image.asset(
+                  editorialFallbackAsset(photoKey),
+                  fit: BoxFit.cover,
+                  alignment: alignment,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: FleetColors.redDark),
+                ),
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xDC1C1C1C),
+                      Color(0xBE76241F),
+                      Color(0xD4A52D26),
+                    ],
+                    stops: [0.0, 0.54, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x451C1C1C),
+                      Color(0x001C1C1C),
+                      Color(0x521C1C1C),
+                    ],
+                    stops: [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              top: fullBleedTop,
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  fullBleedTop ? 22 : 30,
+                  fullBleedTop ? 16 : 26,
+                  fullBleedTop ? 22 : 30,
+                  fullBleedTop ? 26 : 30,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: topLeading),
+                        for (var i = 0; i < topActions.length; i++) ...[
+                          const SizedBox(width: 8),
+                          _HeroCircleButton(
+                            action: topActions[i],
+                            size: 44,
+                            outlined: true,
+                          ),
+                        ],
+                      ],
+                    ),
+                    SizedBox(height: fullBleedTop ? 26 : 36),
+                    if (subtitle != null) ...[
+                      Text(
+                        subtitle!,
+                        style: typography.labelLarge?.copyWith(
+                          color: const Color(0xFFF3DDD6),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    Text(
+                      title,
+                      style:
+                          (fullBleedTop
+                                  ? typography.headlineLarge
+                                  : typography.displayMedium)
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                height: 1.06,
+                                fontSize: fullBleedTop ? 30 : 38,
+                              ),
+                    ),
+                    if (caption != null) ...[
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Text(
+                          caption!,
+                          style: typography.bodyMedium?.copyWith(
+                            color: const Color(0xFFF5E6E1),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (quickActions.isNotEmpty || primaryAction != null) ...[
+                      SizedBox(height: fullBleedTop ? 20 : 24),
+                      Row(
+                        children: [
+                          for (var i = 0; i < quickActions.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            _HeroCircleButton(
+                              action: quickActions[i],
+                              size: 48,
+                              outlined: false,
+                            ),
+                          ],
+                          if (primaryAction case final cta?) ...[
+                            if (quickActions.isNotEmpty)
+                              const SizedBox(width: 12),
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                label: cta.label,
+                                child: Material(
+                                  color: const Color(0xFFFFF8F2),
+                                  borderRadius: FleetRadius.pill,
+                                  elevation: 0,
+                                  child: InkWell(
+                                    onTap: cta.onTap,
+                                    borderRadius: FleetRadius.pill,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              cta.icon,
+                                              size: 18,
+                                              color: FleetColors.redDark,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  cta.label,
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  style: typography.labelLarge
+                                                      ?.copyWith(
+                                                        color:
+                                                            FleetColors.redDark,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!fullBleedTop) return card;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: card,
+    );
+  }
+}
+
+class _HeroCircleButton extends StatelessWidget {
+  const _HeroCircleButton({
+    required this.action,
+    required this.size,
+    required this.outlined,
+  });
+
+  final FleetHeroAction action;
+  final double size;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: action.tooltip,
+      child: Semantics(
+        button: true,
+        label: action.tooltip,
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.white.withValues(alpha: outlined ? 0.12 : 0.22),
+          shape: CircleBorder(
+            side: outlined
+                ? BorderSide(color: Colors.white.withValues(alpha: 0.32))
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: action.onTap,
+            customBorder: const CircleBorder(),
+            splashColor: Colors.white24,
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(action.icon, size: 20, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Animated white floating bottom navigation bar with a sliding concave
+/// Bézier top notch, floating Industrial Red droplet dot, smooth outlined-to-
+/// filled icon morph, and accessible single-line labels.
+class FleetNotchedBottomNav extends StatefulWidget {
+  const FleetNotchedBottomNav({
+    super.key,
+    required this.tabs,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  final List<RoleTab> tabs;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  State<FleetNotchedBottomNav> createState() => _FleetNotchedBottomNavState();
+}
+
+class _FleetNotchedBottomNavState extends State<FleetNotchedBottomNav>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curved;
+  double _fromIndex = 0;
+  double _toIndex = 0;
+
+  int get _safeIndex => widget.tabs.isEmpty
+      ? 0
+      : widget.currentIndex.clamp(0, widget.tabs.length - 1);
+
+  double get _visualIndex =>
+      _fromIndex + (_toIndex - _fromIndex) * _curved.value;
+
+  @override
+  void initState() {
+    super.initState();
+    _fromIndex = _safeIndex.toDouble();
+    _toIndex = _fromIndex;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+      value: 1,
+    );
+    _curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void didUpdateWidget(covariant FleetNotchedBottomNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = _safeIndex.toDouble();
+    if ((_toIndex - target).abs() > 0.001) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _fromIndex = target;
+        _toIndex = target;
+        _controller.value = 1;
+      } else {
+        // Retarget smoothly from current interpolated position on rapid taps.
+        _fromIndex = _visualIndex;
+        _toIndex = target;
+        _controller.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safeIndex = _safeIndex;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final moving = (_toIndex - _fromIndex).abs() > 0.01;
+        final travel = moving ? math.sin(math.pi * _controller.value) : 0.0;
+        return SizedBox(
+          height: 76,
+          child: CustomPaint(
+            painter: _NotchedNavBarPainter(
+              animatedIndex: _visualIndex,
+              travelProgress: travel,
+              itemCount: widget.tabs.length,
+              barColor: FleetColors.surface,
+              dotColor: FleetColors.red,
+            ),
+            child: child,
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 15, 0, 5),
+        child: Row(
+          children: [
+            for (var index = 0; index < widget.tabs.length; index++)
+              Expanded(
+                child: _NotchedNavItem(
+                  tab: widget.tabs[index],
+                  selected: safeIndex == index,
+                  onTap: () => widget.onTap(index),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NotchedNavBarPainter extends CustomPainter {
+  const _NotchedNavBarPainter({
+    required this.animatedIndex,
+    required this.travelProgress,
+    required this.itemCount,
+    required this.barColor,
+    required this.dotColor,
+  });
+
+  final double animatedIndex;
+  final double travelProgress;
+  final int itemCount;
+  final Color barColor;
+  final Color dotColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (itemCount <= 0 || size.width <= 0) return;
+
+    const top = 11.0;
+    const cornerRadius = 16.0;
+    final bottom = size.height;
+    final width = size.width;
+
+    final itemWidth = width / itemCount;
+    final rawCenterX = (animatedIndex + 0.5) * itemWidth;
+    const notchHalf = 17.5;
+    final notchDepth = 11.0 - 2.2 * travelProgress;
+    final minX = cornerRadius + notchHalf;
+    final maxX = width - cornerRadius - notchHalf;
+    final cx = minX <= maxX ? rawCenterX.clamp(minX, maxX) : width / 2;
+
+    final path = Path()
+      ..moveTo(cornerRadius, top)
+      ..lineTo(cx - notchHalf, top)
+      ..cubicTo(
+        cx - notchHalf * 0.56,
+        top,
+        cx - notchHalf * 0.30,
+        top + notchDepth,
+        cx,
+        top + notchDepth,
+      )
+      ..cubicTo(
+        cx + notchHalf * 0.30,
+        top + notchDepth,
+        cx + notchHalf * 0.56,
+        top,
+        cx + notchHalf,
+        top,
+      )
+      ..lineTo(width - cornerRadius, top)
+      ..arcToPoint(
+        Offset(width, top + cornerRadius),
+        radius: const Radius.circular(cornerRadius),
+      )
+      ..lineTo(width, bottom - cornerRadius)
+      ..arcToPoint(
+        Offset(width - cornerRadius, bottom),
+        radius: const Radius.circular(cornerRadius),
+      )
+      ..lineTo(cornerRadius, bottom)
+      ..arcToPoint(
+        Offset(0, bottom - cornerRadius),
+        radius: const Radius.circular(cornerRadius),
+      )
+      ..lineTo(0, top + cornerRadius)
+      ..arcToPoint(
+        Offset(cornerRadius, top),
+        radius: const Radius.circular(cornerRadius),
+      )
+      ..close();
+
+    // Two-layer warm ambient shadow under the floating white pill.
+    canvas.drawPath(
+      path.shift(const Offset(0, 7)),
+      Paint()
+        ..color = const Color(0x1A1C1C1C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+    );
+    canvas.drawPath(
+      path.shift(const Offset(0, 2)),
+      Paint()
+        ..color = const Color(0x0E1C1C1C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+
+    canvas.drawPath(path, Paint()..color = barColor);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFFEAE7E1)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.6,
+    );
+
+    // Floating droplet dot with subtle arc hop and soft glow.
+    final dotCenter = Offset(
+      rawCenterX.clamp(12.0, width - 12.0),
+      7.0 - 3.5 * travelProgress,
+    );
+    final dotRadius = 4.0 - 0.5 * travelProgress;
+    canvas.drawCircle(
+      dotCenter.translate(0, 1.5),
+      dotRadius + 1.0,
+      Paint()
+        ..color = dotColor.withValues(alpha: 0.20)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawCircle(dotCenter, dotRadius, Paint()..color = dotColor);
+  }
+
+  @override
+  bool shouldRepaint(_NotchedNavBarPainter old) =>
+      old.animatedIndex != animatedIndex ||
+      old.travelProgress != travelProgress ||
+      old.itemCount != itemCount ||
+      old.barColor != barColor ||
+      old.dotColor != dotColor;
+}
+
+class _NotchedNavItem extends StatelessWidget {
+  const _NotchedNavItem({
+    required this.tab,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final RoleTab tab;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
+    final iconColor = selected ? FleetColors.red : const Color(0xFF827D76);
+    final textColor = selected ? FleetColors.redDark : const Color(0xFF6B6862);
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: tab.label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          splashColor: FleetColors.redWash,
+          highlightColor: FleetColors.redWash.withValues(alpha: 0.40),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedSlide(
+                    offset: selected ? const Offset(0, -0.04) : Offset.zero,
+                    duration: duration,
+                    curve: Curves.easeOutCubic,
+                    child: SizedBox(
+                      height: 24,
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: duration,
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: ScaleTransition(
+                              scale: Tween<double>(
+                                begin: 0.88,
+                                end: 1.0,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          ),
+                          child: Icon(
+                            selected ? tab.activeIcon : tab.icon,
+                            key: ValueKey(selected),
+                            size: selected ? 23 : 21,
+                            color: iconColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      tab.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10.5,
+                        color: textColor,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

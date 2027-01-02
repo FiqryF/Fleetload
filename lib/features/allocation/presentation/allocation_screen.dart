@@ -349,27 +349,37 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: FleetSpace.sm,
-          runSpacing: FleetSpace.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            FleetSegmentedControl<int>(
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final segmented = FleetSegmentedControl<int>(
               selected: _modeIndex,
+              expand: bounds.maxWidth < 560,
               onChanged: (idx) => setState(() => _modeIndex = idx),
               options: const [
                 (value: 0, label: 'Alokasi Baru', icon: Icons.add_box_outlined),
                 (value: 1, label: 'Riwayat Alokasi', icon: Icons.history),
               ],
-            ),
-            TextButton.icon(
+            );
+            final catalogLink = TextButton.icon(
               onPressed: () =>
                   context.push(rolePath(widget.role, 'visualisasi')),
               icon: const Icon(Icons.view_in_ar_outlined, size: 18),
               label: const Text('Katalog 3D Armada'),
-            ),
-          ],
+            );
+            if (bounds.maxWidth < 560) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  segmented,
+                  const SizedBox(height: FleetSpace.xs),
+                  Align(alignment: Alignment.centerRight, child: catalogLink),
+                ],
+              );
+            }
+            return Row(
+              children: [segmented, const Spacer(), catalogLink],
+            );
+          },
         ),
         const SizedBox(height: FleetSpace.lg),
         if (_notice != null) ...[

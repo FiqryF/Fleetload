@@ -291,10 +291,25 @@ class _ReportWorkspaceState extends ConsumerState<ReportWorkspace> {
             ),
           ),
         if (values != null) ...[
-          FleetMetricSlab(
-            metrics: [
-              for (final metric in reportSummary(_type, values))
-                (metric.label, metric.value),
+          FleetMetricSlab.rich(
+            items: [
+              for (final (idx, metric) in reportSummary(_type, values).indexed)
+                FleetMetricItem(
+                  label: metric.label,
+                  value: metric.value.replaceAll('—', '-'),
+                  icon: switch (idx % 4) {
+                    0 => Icons.assessment_rounded,
+                    1 => Icons.inventory_2_rounded,
+                    2 => Icons.scale_rounded,
+                    _ => Icons.view_in_ar_rounded,
+                  },
+                  gradient: switch (idx % 4) {
+                    0 => FleetMetricGradients.red,
+                    1 => FleetMetricGradients.green,
+                    2 => FleetMetricGradients.charcoal,
+                    _ => FleetMetricGradients.amber,
+                  },
+                ),
             ],
           ),
           const SizedBox(height: FleetSpace.md),
@@ -433,47 +448,142 @@ class _MobileReportCard extends StatelessWidget {
   final ReportRow row;
   final List<ReportColumn> columns;
 
+  String _clean(Object? value, ReportColumn col) =>
+      col.format(value).replaceAll('—', '-').replaceAll('_', ' ');
+
+  StatusTone _toneFor(String status) => switch (status.toLowerCase()) {
+    'available' || 'completed' || 'confirmed' || 'fulfilled' || 'delivered' =>
+      StatusTone.success,
+    'maintenance' || 'pending' || 'in_transit' || 'draft' || 'scheduled' =>
+      StatusTone.warning,
+    'cancelled' || 'inactive' => StatusTone.error,
+    _ => StatusTone.neutral,
+  };
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final titleCol = columns.first;
-    final rest = columns.skip(1).toList();
+    final nameCol = columns.length > 1 && columns[1].key != 'status'
+        ? columns[1]
+        : null;
+    final statusCol = columns.where((c) => c.key == 'status').firstOrNull;
+    final detailCols = columns
+        .where(
+          (c) =>
+              c.key != titleCol.key &&
+              c.key != nameCol?.key &&
+              c.key != 'status',
+        )
+        .toList();
+
     return FleetBentoTile(
-      padding: const EdgeInsets.all(FleetSpace.md),
+      padding: const EdgeInsets.all(FleetSpace.lg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            titleCol.format(row[titleCol.key]),
-            style: text.titleSmall?.copyWith(color: FleetColors.redDark),
-          ),
-          const SizedBox(height: FleetSpace.xs),
-          Wrap(
-            spacing: FleetSpace.lg,
-            runSpacing: 6,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final c in rest)
-                Column(
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      c.label,
-                      style: text.labelSmall?.copyWith(
-                        color: FleetColors.muted,
+                      _clean(row[titleCol.key], titleCol),
+                      style: text.labelLarge?.copyWith(
+                        color: FleetColors.redDark,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    Text(
-                      c.format(row[c.key]),
-                      style: text.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w500,
+                    if (nameCol != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        _clean(row[nameCol.key], nameCol),
+                        style: text.titleMedium?.copyWith(
+                          color: FleetColors.ink,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
+              ),
+              if (statusCol != null) ...[
+                const SizedBox(width: FleetSpace.sm),
+                FleetStatus(
+                  _clean(row[statusCol.key], statusCol),
+                  tone: _toneFor(row[statusCol.key]?.toString() ?? ''),
+                ),
+              ],
             ],
           ),
+          if (detailCols.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1, color: Color(0xFFECEAE6)),
+            ),
+            for (var i = 0; i < detailCols.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _CardField(
+                      label: detailCols[i].label,
+                      value: _clean(row[detailCols[i].key], detailCols[i]),
+                    ),
+                  ),
+                  const SizedBox(width: FleetSpace.md),
+                  Expanded(
+                    child: i + 1 < detailCols.length
+                        ? _CardField(
+                            label: detailCols[i + 1].label,
+                            value: _clean(
+                              row[detailCols[i + 1].key],
+                              detailCols[i + 1],
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _CardField extends StatelessWidget {
+  const _CardField({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.labelSmall?.copyWith(color: FleetColors.muted),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: text.bodySmall?.copyWith(
+            color: FleetColors.ink,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

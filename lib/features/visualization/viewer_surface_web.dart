@@ -31,9 +31,8 @@ class _ViewerSurfaceState extends State<ViewerSurface> {
   }
 
   void _post(Map<String, Object?> command) {
-    // The scripts-only sandbox gives the recipient an opaque origin.
-    // The command is addressed directly to this iframe's WindowProxy.
-    _frame?.contentWindow?.postMessage(command.jsify(), '*'.toJS);
+    final targetOrigin = web.window.location.origin;
+    _frame?.contentWindow?.postMessage(command.jsify(), targetOrigin.toJS);
   }
 
   void _onMessage(web.MessageEvent event) {
@@ -42,7 +41,7 @@ class _ViewerSurfaceState extends State<ViewerSurface> {
     if (frameWindow == null ||
         source == null ||
         !source.strictEquals(frameWindow).toDart ||
-        event.origin != 'null') {
+        event.origin != web.window.location.origin) {
       return;
     }
 
@@ -111,10 +110,14 @@ class _ViewerSurfaceState extends State<ViewerSurface> {
         ..title = 'Visualisasi alokasi 3D FleetLoad'
         ..src = 'assets/visualization/bundle/index.html';
       _frame!
-        ..setAttribute('sandbox', 'allow-scripts')
+        // Same-origin bundle guarded by strict CSP in index.html.
+        // Avoids Chromium's opaque-origin OOPIF bug that shrinks viewport by 1/DPR.
+        ..setAttribute('sandbox', 'allow-scripts allow-same-origin')
         ..style.border = '0'
+        ..style.display = 'block'
         ..style.width = '100%'
-        ..style.height = '100%';
+        ..style.height = '100%'
+        ..style.borderRadius = '0 0 20px 20px';
       _loadSub?.cancel();
       _loadSub = _frame!.onLoad.listen((_) {
         if (mounted && !widget.bus.isReady) {

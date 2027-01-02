@@ -173,6 +173,7 @@ function createViewer() {
     if (disposed) return;
     const { clientWidth: width, clientHeight: height } = viewport;
     if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isBundledAndroid ? 1.5 : 2));
     cameraCtrl.resize(width, height);
     renderer.setSize(width, height, false);
     requestRender();
@@ -180,6 +181,7 @@ function createViewer() {
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(viewport);
+  window.addEventListener('resize', resize);
 
   function requestBinaryIfMissing(modelKey: string): void {
     if (allowUrlFetch) return;
@@ -506,6 +508,7 @@ function createViewer() {
     if (disposed) return;
     disposed = true;
     resizeObserver.disconnect();
+    window.removeEventListener('resize', resize);
     window.removeEventListener('message', onMessage);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);

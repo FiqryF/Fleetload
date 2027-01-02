@@ -18,8 +18,13 @@ import 'inventory_data.dart';
 import 'inventory_form.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
-  const InventoryScreen({super.key, required this.scope});
+  const InventoryScreen({
+    super.key,
+    required this.scope,
+    this.showHeader = true,
+  });
   final CatalogScope scope;
+  final bool showHeader;
 
   @override
   ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
@@ -167,7 +172,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             _visible = 25;
           }),
         ),
-        const SizedBox(height: FleetSpace.sm),
+        const SizedBox(height: FleetSpace.md),
         LayoutBuilder(
           builder: (context, bounds) {
             final filters = [
@@ -189,18 +194,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   'inactive': 'Nonaktif',
                 }, (value) => _activity = value),
             ];
-            final columns = bounds.maxWidth >= 640 ? filters.length : 2;
-            return Wrap(
-              spacing: FleetSpace.sm,
-              runSpacing: FleetSpace.sm,
+            if (bounds.maxWidth >= 640 || filters.length == 2) {
+              return Row(
+                children: [
+                  for (var i = 0; i < filters.length; i++) ...[
+                    if (i > 0) const SizedBox(width: FleetSpace.sm),
+                    Expanded(child: filters[i]),
+                  ],
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final filter in filters)
-                  SizedBox(
-                    width:
-                        (bounds.maxWidth - (columns - 1) * FleetSpace.sm) /
-                        columns,
-                    child: filter,
-                  ),
+                filters[0],
+                const SizedBox(height: FleetSpace.md),
+                Row(
+                  children: [
+                    Expanded(child: filters[1]),
+                    const SizedBox(width: FleetSpace.sm),
+                    Expanded(child: filters[2]),
+                  ],
+                ),
               ],
             );
           },
@@ -221,36 +236,69 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         .toList();
     final active = all.where((row) => row.active);
     final metrics = kind.isFleet
-        ? [
-            ('Armada aktif', active.length.toString()),
+        ? <FleetMetricItem>[
+            FleetMetricItem(
+              label: 'Armada aktif',
+              value: active.length.toString(),
+              icon: Icons.local_shipping_rounded,
+              gradient: FleetMetricGradients.red,
+            ),
             for (final status in fleetStatuses.entries)
-              (
-                status.value,
-                active
+              FleetMetricItem(
+                label: status.value,
+                value: active
                     .where((row) => row.status == status.key)
                     .length
                     .toString(),
+                icon: switch (status.key) {
+                  'available' => Icons.check_circle_outline_rounded,
+                  'in_use' => Icons.near_me_rounded,
+                  _ => Icons.build_circle_outlined,
+                },
+                gradient: switch (status.key) {
+                  'available' => FleetMetricGradients.green,
+                  'in_use' => FleetMetricGradients.charcoal,
+                  _ => FleetMetricGradients.amber,
+                },
               ),
           ]
-        : [
-            ('Total muatan', all.length.toString()),
-            (
-              'Menunggu',
-              all.where((row) => row.status == 'pending').length.toString(),
+        : <FleetMetricItem>[
+            FleetMetricItem(
+              label: 'Total muatan',
+              value: all.length.toString(),
+              icon: Icons.inventory_2_rounded,
+              gradient: FleetMetricGradients.red,
             ),
-            (
-              'Dialokasikan',
-              all.where((row) => row.status == 'allocated').length.toString(),
+            FleetMetricItem(
+              label: 'Menunggu',
+              value: all
+                  .where((row) => row.status == 'pending')
+                  .length
+                  .toString(),
+              icon: Icons.schedule_rounded,
+              gradient: FleetMetricGradients.amber,
             ),
-            (
-              'Total berat',
-              '${quantityText(all.fold<num>(0, (sum, row) => sum + row.number('total_weight_kg')))} kg',
+            FleetMetricItem(
+              label: 'Dialokasikan',
+              value: all
+                  .where((row) => row.status == 'allocated')
+                  .length
+                  .toString(),
+              icon: Icons.view_in_ar_rounded,
+              gradient: FleetMetricGradients.charcoal,
+            ),
+            FleetMetricItem(
+              label: 'Total berat',
+              value:
+                  '${quantityText(all.fold<num>(0, (sum, row) => sum + row.number('total_weight_kg')))} kg',
+              icon: Icons.scale_rounded,
+              gradient: FleetMetricGradients.green,
             ),
           ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InventoryMetrics(metrics: metrics),
+        FleetMetricSlab.rich(items: metrics),
         const SizedBox(height: FleetSpace.lg),
         _toolbar(),
         const SizedBox(height: FleetSpace.lg),
@@ -293,29 +341,31 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CatalogHero(
-          title: kind.isFleet
-              ? (scope.role == UserRole.driver
-                    ? 'Kendaraan saya'
-                    : 'Katalog kendaraan')
-              : 'Inventaris muatan',
-          detail: kind.isFleet
-              ? 'Spesifikasi kendaraan, dimensi ruang angkut, dan kapasitas payload.'
-              : 'Barang masuk, dimensi unit, dan kesiapan label QR.',
-          artwork: Image.asset(
-            editorialPhotoAsset(
-              kind.isFleet ? 'freight_highway' : 'warehouse_dock',
+        if (widget.showHeader) ...[
+          CatalogHero(
+            title: kind.isFleet
+                ? (scope.role == UserRole.driver
+                      ? 'Kendaraan saya'
+                      : 'Katalog kendaraan')
+                : 'Inventaris muatan',
+            detail: kind.isFleet
+                ? 'Spesifikasi kendaraan, dimensi ruang angkut, dan kapasitas payload.'
+                : 'Barang masuk, dimensi unit, dan kesiapan label QR.',
+            artwork: Image.asset(
+              editorialPhotoAsset(
+                kind.isFleet ? 'freight_highway' : 'warehouse_dock',
+              ),
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => kind.isFleet
+                  ? const DispatchArt(alignment: Alignment(.75, .53))
+                  : const LogisticsArtwork(alignment: Alignment(-.8, .62)),
             ),
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => kind.isFleet
-                ? const DispatchArt(alignment: Alignment(.75, .53))
-                : const LogisticsArtwork(alignment: Alignment(-.8, .62)),
+            dark: kind.isFleet,
           ),
-          dark: kind.isFleet,
-        ),
-        const SizedBox(height: FleetSpace.md),
+          const SizedBox(height: FleetSpace.md),
+        ],
         Wrap(
           spacing: FleetSpace.sm,
           runSpacing: FleetSpace.sm,

@@ -707,6 +707,26 @@ class _AdminOverview extends ConsumerWidget {
   }
 }
 
+StatusTone _shipmentTone(ShipmentStatus status) => switch (status) {
+  ShipmentStatus.completed => StatusTone.success,
+  ShipmentStatus.ready ||
+  ShipmentStatus.transit ||
+  ShipmentStatus.arrived ||
+  ShipmentStatus.unloading => StatusTone.warning,
+  ShipmentStatus.cancelled => StatusTone.error,
+  ShipmentStatus.scheduled => StatusTone.neutral,
+};
+
+List<Color> _shipmentGradient(ShipmentStatus status) => switch (status) {
+  ShipmentStatus.completed => FleetMetricGradients.green,
+  ShipmentStatus.ready ||
+  ShipmentStatus.transit ||
+  ShipmentStatus.arrived ||
+  ShipmentStatus.unloading => FleetMetricGradients.amber,
+  ShipmentStatus.cancelled => FleetMetricGradients.red,
+  ShipmentStatus.scheduled => FleetMetricGradients.charcoal,
+};
+
 class _ShipmentRow extends StatelessWidget {
   const _ShipmentRow({
     required this.shipment,
@@ -720,40 +740,122 @@ class _ShipmentRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: FleetSpace.sm),
-    child: FleetBentoTile(
-      color: selected ? FleetColors.redWash : FleetColors.surface,
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected ? FleetColors.red : FleetColors.redWash,
-            borderRadius: FleetRadius.control,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(9),
-            child: Icon(
-              Icons.local_shipping_outlined,
-              color: selected ? Colors.white : FleetColors.redDark,
-              size: 20,
-            ),
-          ),
-        ),
-        title: Text(
-          '${shipment.code} · ${shipment.destination.name}',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        subtitle: Text(
-          '${shipment.plate} · ${shipment.driver}\n${shipment.status.label} · ${location == null ? shipmentDate(shipment.scheduled) : "${location!.isStale(DateTime.now()) ? 'Posisi terakhir' : 'GPS'} ${shipmentDate(location!.recordedAt)}"}',
-        ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right, color: FleetColors.muted),
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final hasLiveGps = location != null && !location!.isStale(DateTime.now());
+    final metaText = location == null
+        ? shipmentDate(shipment.scheduled)
+        : '${hasLiveGps ? 'GPS terkini' : 'Posisi terakhir'} · ${shipmentDate(location!.recordedAt)}';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: FleetSpace.sm),
+      child: FleetBentoTile(
+        color: selected ? FleetColors.redWash : FleetColors.surface,
+        padding: const EdgeInsets.all(14),
         onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: selected
+                          ? FleetMetricGradients.red
+                          : _shipmentGradient(shipment.status),
+                    ),
+                  ),
+                  child: const SizedBox.square(
+                    dimension: 40,
+                    child: Icon(
+                      Icons.local_shipping_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${shipment.code} · ${shipment.destination.name}',
+                        style: text.titleSmall?.copyWith(
+                          color: FleetColors.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${shipment.plate} · ${shipment.driver}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: FleetColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: FleetSpace.sm),
+                FleetStatus(
+                  shipment.status.label,
+                  tone: _shipmentTone(shipment.status),
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Divider(height: 1, color: Color(0xFFF0EDE8)),
+            ),
+            Row(
+              children: [
+                Icon(
+                  location == null
+                      ? Icons.calendar_today_outlined
+                      : Icons.location_on_outlined,
+                  size: 14,
+                  color: hasLiveGps ? FleetColors.green : FleetColors.muted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    metaText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: hasLiveGps ? FleetColors.green : FleetColors.muted,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                Text(
+                  'Detail',
+                  style: text.labelSmall?.copyWith(
+                    color: FleetColors.redDark,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: FleetColors.redDark,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ShipmentDetailSheet extends ConsumerStatefulWidget {
@@ -907,17 +1009,36 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
                   shipment.driverId == widget.accountId;
               final admin = widget.role == UserRole.admin;
               final warehouse = widget.role == UserRole.warehouse;
+              final text = Theme.of(context).textTheme;
+              final totalUnits = (summary['total'] as num?)?.toDouble() ?? 0;
+              final loadedUnits = (summary['loaded'] as num?)?.toDouble() ?? 0;
+              final unloadedUnits =
+                  (summary['unloaded'] as num?)?.toDouble() ?? 0;
+              final progressVal = totalUnits <= 0
+                  ? 0.0
+                  : (shipment.status == ShipmentStatus.completed ||
+                            unloadedUnits > 0
+                        ? unloadedUnits / totalUnits
+                        : loadedUnits / totalUnits);
               return ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Text(
                           shipment.code,
-                          style: Theme.of(context).textTheme.headlineSmall,
+                          style: text.headlineSmall?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
+                      FleetStatus(
+                        shipment.status.label,
+                        tone: _shipmentTone(shipment.status),
+                      ),
+                      const SizedBox(width: 4),
                       IconButton(
                         tooltip: 'Tutup detail',
                         onPressed: () => Navigator.pop(context),
@@ -925,115 +1046,246 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
                       ),
                     ],
                   ),
-                  Text(
-                    '${shipment.status.label} · ${shipment.vehicle} · ${shipment.plate}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: FleetColors.redDark,
+                  const SizedBox(height: FleetSpace.sm),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: FleetColors.ink,
+                      borderRadius: FleetRadius.control,
                     ),
-                  ),
-                  Text(shipment.driver),
-                  const SizedBox(height: 12),
-                  _detailLine(
-                    Icons.trip_origin,
-                    shipment.origin.name,
-                    shipment.origin.address,
-                  ),
-                  _detailLine(
-                    Icons.flag_outlined,
-                    shipment.destination.name,
-                    shipment.destination.address,
-                  ),
-                  _detailLine(
-                    Icons.calendar_today_outlined,
-                    'Jadwal berangkat',
-                    shipmentDate(shipment.scheduled),
-                  ),
-                  _detailLine(
-                    Icons.route_outlined,
-                    'Estimasi perjalanan',
-                    shipmentEstimate(
-                      shipment.distanceKm,
-                      shipment.durationSeconds,
-                    ),
-                  ),
-                  _detailLine(
-                    Icons.location_on_outlined,
-                    'Posisi kendaraan',
-                    location == null
-                        ? 'Lokasi belum tersedia'
-                        : '${location.isStale(DateTime.now()) || !shipment.status.active ? "Posisi terakhir" : "GPS terkini"} · ${shipmentDate(location.recordedAt)} · ±${location.accuracy.round()} m',
-                  ),
-                  if (driver &&
-                      shipment.status == ShipmentStatus.transit &&
-                      location != null &&
-                      !location.isStale(DateTime.now()))
-                    Text(
-                      '${(const Distance().as(LengthUnit.Kilometer, location.point, shipment.destination.point)).toStringAsFixed(1)} km garis lurus ke tujuan',
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => _showMap = !_showMap),
-                      icon: const Icon(Icons.map_outlined),
-                      label: Text(
-                        _showMap ? 'Tutup peta' : 'Lihat peta dan rute',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_shipping_rounded,
+                            color: FleetColors.warm,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${shipment.vehicle} · ${shipment.plate}',
+                              style: text.labelLarge?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            shipment.driver,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelMedium?.copyWith(
+                              color: FleetColors.warm,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  if (_showMap)
-                    _RoutePanel(
-                      shipment: shipment,
-                      locations: [?location],
-                      height: 325,
-                      active: true,
-                      caption: shipment.status.label,
+                  const SizedBox(height: FleetSpace.md),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: FleetColors.background,
+                      borderRadius: FleetRadius.panel,
                     ),
-                  if (shipment.notes.isNotEmpty)
-                    _detailLine(Icons.notes, 'Catatan', shipment.notes),
-                  const Divider(height: 28),
-                  Text(
-                    'Muatan · ${summary['allocation_code']}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(
-                    '${physicalStatusLabel(physical)} · ${summary['loaded']} / ${summary['total']} termuat · ${summary['unloaded']} / ${summary['total']} terbongkar',
-                  ),
-                  for (final cargo in (summary['cargo'] as List? ?? const []))
-                    Text('${cargo['quantity']} × ${cargo['name']}'),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => _viewer(shipment.allocationId),
-                      icon: const Icon(Icons.view_in_ar_outlined),
-                      label: const Text('Lihat alokasi 3D'),
-                    ),
-                  ),
-                  if (warehouse && shipment.status.active)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          final router = GoRouter.of(context);
-                          Navigator.pop(context);
-                          router.go(
-                            Uri(
-                              path: rolePath(widget.role, 'loading'),
-                              queryParameters: {
-                                'alokasi': shipment.allocationId,
-                              },
-                            ).toString(),
-                          );
-                        },
-                        icon: const Icon(Icons.qr_code_scanner),
-                        label: const Text('Buka verifikasi QR'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(FleetSpace.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _RouteStopRow(
+                            isOrigin: true,
+                            title: shipment.origin.name,
+                            subtitle: shipment.origin.address,
+                          ),
+                          _RouteStopRow(
+                            isOrigin: false,
+                            title: shipment.destination.name,
+                            subtitle: shipment.destination.address,
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Divider(height: 1, color: Color(0xFFE5E2DC)),
+                          ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _SheetMeta(
+                                  icon: Icons.calendar_today_outlined,
+                                  label: 'Jadwal berangkat',
+                                  value: shipmentDate(shipment.scheduled),
+                                ),
+                              ),
+                              const SizedBox(width: FleetSpace.md),
+                              Expanded(
+                                child: _SheetMeta(
+                                  icon: Icons.route_outlined,
+                                  label: 'Estimasi perjalanan',
+                                  value: shipmentEstimate(
+                                    shipment.distanceKm,
+                                    shipment.durationSeconds,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          _SheetMeta(
+                            icon: Icons.location_on_outlined,
+                            label: 'Posisi kendaraan',
+                            value: location == null
+                                ? 'Lokasi belum tersedia'
+                                : '${location.isStale(DateTime.now()) || !shipment.status.active ? "Posisi terakhir" : "GPS terkini"} · ${shipmentDate(location.recordedAt)} · ±${location.accuracy.round()} m',
+                          ),
+                          if (driver &&
+                              shipment.status == ShipmentStatus.transit &&
+                              location != null &&
+                              !location.isStale(DateTime.now())) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              '${(const Distance().as(LengthUnit.Kilometer, location.point, shipment.destination.point)).toStringAsFixed(1)} km garis lurus ke tujuan',
+                              style: text.labelMedium?.copyWith(
+                                color: FleetColors.redDark,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                setState(() => _showMap = !_showMap),
+                            icon: const Icon(Icons.map_outlined, size: 18),
+                            label: Text(
+                              _showMap ? 'Tutup peta' : 'Lihat peta dan rute',
+                            ),
+                          ),
+                          if (_showMap) ...[
+                            const SizedBox(height: FleetSpace.md),
+                            _RoutePanel(
+                              shipment: shipment,
+                              locations: [?location],
+                              height: 300,
+                              active: true,
+                              caption: shipment.status.label,
+                            ),
+                          ],
+                          if (shipment.notes.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _SheetMeta(
+                              icon: Icons.notes,
+                              label: 'Catatan',
+                              value: shipment.notes,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: FleetSpace.md),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: FleetColors.background,
+                      borderRadius: FleetRadius.panel,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(FleetSpace.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: FleetSpace.sm,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Muatan · ${summary['allocation_code']}',
+                                style: text.titleMedium,
+                              ),
+                              FleetStatus(
+                                physicalStatusLabel(physical),
+                                tone: physical == 'unloading_completed'
+                                    ? StatusTone.success
+                                    : StatusTone.neutral,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          FleetProgressTrack(
+                            value: progressVal,
+                            label:
+                                '${summary['loaded']} / ${summary['total']} termuat · ${summary['unloaded']} / ${summary['total']} terbongkar',
+                            color: physical == 'unloading_completed'
+                                ? FleetColors.green
+                                : FleetColors.red,
+                            height: 7,
+                          ),
+                          const SizedBox(height: 12),
+                          for (final cargo
+                              in (summary['cargo'] as List? ?? const []))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 16,
+                                    color: FleetColors.redDark,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${cargo['quantity']} × ${cargo['name']}',
+                                      style: text.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _viewer(shipment.allocationId),
+                            icon: const Icon(
+                              Icons.view_in_ar_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Lihat alokasi 3D'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (warehouse && shipment.status.active) ...[
+                    const SizedBox(height: FleetSpace.md),
+                    FilledButton.icon(
+                      onPressed: () {
+                        final router = GoRouter.of(context);
+                        Navigator.pop(context);
+                        router.go(
+                          Uri(
+                            path: rolePath(widget.role, 'loading'),
+                            queryParameters: {
+                              'alokasi': shipment.allocationId,
+                            },
+                          ).toString(),
+                        );
+                      },
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('Buka verifikasi QR'),
+                    ),
+                  ],
                   if (admin &&
                       (shipment.status == ShipmentStatus.scheduled ||
-                          shipment.status == ShipmentStatus.ready))
+                          shipment.status == ShipmentStatus.ready)) ...[
+                    const SizedBox(height: FleetSpace.md),
                     Wrap(
                       spacing: 10,
+                      runSpacing: 8,
                       children: [
                         OutlinedButton(
                           onPressed: _busy ? null : () => _edit(shipment),
@@ -1049,12 +1301,16 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
                           ),
                       ],
                     ),
-                  if (driver && shipment.status == ShipmentStatus.ready)
+                  ],
+                  if (driver && shipment.status == ShipmentStatus.ready) ...[
+                    const SizedBox(height: FleetSpace.md),
                     FilledButton(
                       onPressed: _busy ? null : () => _transition('depart'),
                       child: const Text('Mulai perjalanan'),
                     ),
+                  ],
                   if (driver && shipment.status == ShipmentStatus.transit) ...[
+                    const SizedBox(height: FleetSpace.md),
                     DriverTracking(
                       key: ValueKey(shipment.id),
                       shipment: shipment,
@@ -1066,24 +1322,29 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
                       child: const Text('Laporkan tiba'),
                     ),
                   ],
-                  if (_error case final error?)
-                    Text(
-                      error,
-                      style: const TextStyle(color: FleetColors.redDark),
-                    ),
-                  if (_busy) const LinearProgressIndicator(),
-                  const Divider(height: 28),
-                  Text(
-                    'Linimasa pengiriman',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  for (final event in detail.events)
-                    _detailLine(
-                      Icons.fiber_manual_record,
-                      _eventLabel(event['event_type'] as String),
-                      shipmentDate(
-                        DateTime.parse(event['created_at'] as String),
+                  if (_error case final error?) ...[
+                    const SizedBox(height: FleetSpace.sm),
+                    InlineNotice(error),
+                  ],
+                  if (_busy) ...[
+                    const SizedBox(height: FleetSpace.sm),
+                    const LinearProgressIndicator(),
+                  ],
+                  const SizedBox(height: FleetSpace.lg),
+                  Text('Linimasa pengiriman', style: text.titleMedium),
+                  const SizedBox(height: FleetSpace.md),
+                  for (var i = 0; i < detail.events.length; i++)
+                    _TimelineStep(
+                      title: _eventLabel(
+                        detail.events[i]['event_type'] as String,
                       ),
+                      timestamp: shipmentDate(
+                        DateTime.parse(
+                          detail.events[i]['created_at'] as String,
+                        ),
+                      ),
+                      isFirst: i == 0,
+                      isLast: i == detail.events.length - 1,
                     ),
                 ],
               );
@@ -1091,14 +1352,6 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
           ),
     );
   }
-
-  Widget _detailLine(IconData icon, String title, String detail) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    dense: true,
-    leading: Icon(icon, color: FleetColors.muted),
-    title: Text(title),
-    subtitle: detail.isEmpty ? null : Text(detail),
-  );
 
   String _eventLabel(String key) => switch (key) {
     'updated' => 'Rencana pengiriman diperbarui',
@@ -1109,6 +1362,194 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
     'completed' => 'Bongkar terverifikasi · pengiriman selesai',
     _ => ShipmentStatus.parse(key).label,
   };
+}
+
+class _RouteStopRow extends StatelessWidget {
+  const _RouteStopRow({
+    required this.isOrigin,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final bool isOrigin;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 22,
+            child: Column(
+              children: [
+                const SizedBox(height: 3),
+                Icon(
+                  isOrigin ? Icons.trip_origin : Icons.flag_rounded,
+                  size: 16,
+                  color: isOrigin ? FleetColors.ink : FleetColors.red,
+                ),
+                if (isOrigin)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      color: const Color(0xFFD5D1C9),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isOrigin ? 12 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: text.titleSmall?.copyWith(color: FleetColors.ink),
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      style: text.bodySmall?.copyWith(color: FleetColors.muted),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetMeta extends StatelessWidget {
+  const _SheetMeta({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 15, color: FleetColors.muted),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: text.labelSmall?.copyWith(color: FleetColors.muted),
+              ),
+              Text(
+                value,
+                style: text.bodySmall?.copyWith(
+                  color: FleetColors.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TimelineStep extends StatelessWidget {
+  const _TimelineStep({
+    required this.title,
+    required this.timestamp,
+    required this.isFirst,
+    required this.isLast,
+  });
+
+  final String title;
+  final String timestamp;
+  final bool isFirst;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 20,
+            child: Column(
+              children: [
+                const SizedBox(height: 5),
+                Container(
+                  width: isFirst ? 12 : 9,
+                  height: isFirst ? 12 : 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isFirst
+                        ? FleetColors.red
+                        : const Color(0xFFBDB9B0),
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      color: const Color(0xFFE5E2DC),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 4 : 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: text.bodyMedium?.copyWith(
+                      fontWeight: isFirst ? FontWeight.w700 : FontWeight.w600,
+                      color: isFirst ? FleetColors.ink : FleetColors.inkSoft,
+                    ),
+                  ),
+                  Text(
+                    timestamp,
+                    style: text.labelSmall?.copyWith(
+                      color: FleetColors.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _RoutePanel extends ConsumerStatefulWidget {

@@ -3,54 +3,161 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/auth/domain/profile.dart';
 
 class RoleTab {
-  const RoleTab(this.segment, this.label, this.icon);
+  const RoleTab(this.segment, this.label, this.icon, [IconData? activeIcon])
+      : activeIcon = activeIcon ?? icon;
 
   final String segment;
   final String label;
   final IconData icon;
+  final IconData activeIcon;
 }
 
 const roleTabs = <UserRole, List<RoleTab>>{
   UserRole.admin: [
-    RoleTab('beranda', 'Beranda', Icons.home_outlined),
-    RoleTab('armada', 'Armada', Icons.local_shipping_outlined),
-    RoleTab('alokasi', 'Alokasi', Icons.view_in_ar_outlined),
-    RoleTab('distribusi', 'Distribusi', Icons.route_outlined),
-    RoleTab('laporan', 'Laporan', Icons.assessment_outlined),
+    RoleTab('beranda', 'Beranda', Icons.home_outlined, Icons.home_rounded),
+    RoleTab(
+      'armada',
+      'Armada',
+      Icons.local_shipping_outlined,
+      Icons.local_shipping_rounded,
+    ),
+    RoleTab(
+      'alokasi',
+      'Alokasi',
+      Icons.view_in_ar_outlined,
+      Icons.view_in_ar_rounded,
+    ),
+    RoleTab('distribusi', 'Distribusi', Icons.route_outlined, Icons.route_rounded),
+    RoleTab(
+      'laporan',
+      'Laporan',
+      Icons.insert_chart_outlined_rounded,
+      Icons.insert_chart_rounded,
+    ),
   ],
   UserRole.warehouse: [
-    RoleTab('beranda', 'Beranda', Icons.home_outlined),
-    RoleTab('muatan', 'Muatan', Icons.inventory_2_outlined),
-    RoleTab('alokasi', 'Alokasi', Icons.view_in_ar_outlined),
-    RoleTab('loading', 'Loading', Icons.qr_code_scanner_outlined),
-    RoleTab('riwayat', 'Riwayat', Icons.history),
+    RoleTab('beranda', 'Beranda', Icons.home_outlined, Icons.home_rounded),
+    RoleTab(
+      'muatan',
+      'Muatan',
+      Icons.inventory_2_outlined,
+      Icons.inventory_2_rounded,
+    ),
+    RoleTab(
+      'alokasi',
+      'Alokasi',
+      Icons.view_in_ar_outlined,
+      Icons.view_in_ar_rounded,
+    ),
+    RoleTab(
+      'loading',
+      'Loading',
+      Icons.qr_code_scanner_outlined,
+      Icons.qr_code_2_rounded,
+    ),
+    RoleTab(
+      'riwayat',
+      'Riwayat',
+      Icons.watch_later_outlined,
+      Icons.watch_later_rounded,
+    ),
   ],
   UserRole.driver: [
-    RoleTab('beranda', 'Beranda', Icons.home_outlined),
-    RoleTab('tugas', 'Tugas', Icons.assignment_outlined),
-    RoleTab('muatan', 'Muatan', Icons.inventory_2_outlined),
-    RoleTab('peta', 'Peta', Icons.map_outlined),
-    RoleTab('riwayat', 'Riwayat', Icons.history),
+    RoleTab('beranda', 'Beranda', Icons.home_outlined, Icons.home_rounded),
+    RoleTab(
+      'tugas',
+      'Tugas',
+      Icons.assignment_outlined,
+      Icons.assignment_rounded,
+    ),
+    RoleTab(
+      'muatan',
+      'Muatan',
+      Icons.inventory_2_outlined,
+      Icons.inventory_2_rounded,
+    ),
+    RoleTab('peta', 'Peta', Icons.map_outlined, Icons.map_rounded),
+    RoleTab(
+      'riwayat',
+      'Riwayat',
+      Icons.watch_later_outlined,
+      Icons.watch_later_rounded,
+    ),
   ],
 };
 
 const secondaryRoleTabs = <UserRole, List<RoleTab>>{
   UserRole.admin: [
-    RoleTab('muatan', 'Muatan', Icons.inventory_2_outlined),
-    RoleTab('loading', 'QR Loading', Icons.qr_code_scanner_outlined),
-    RoleTab('visualisasi', 'Pratinjau 3D', Icons.view_in_ar_outlined),
+    RoleTab(
+      'muatan',
+      'Muatan',
+      Icons.inventory_2_outlined,
+      Icons.inventory_2_rounded,
+    ),
+    RoleTab(
+      'loading',
+      'QR Loading',
+      Icons.qr_code_scanner_outlined,
+      Icons.qr_code_2_rounded,
+    ),
+    RoleTab(
+      'visualisasi',
+      'Pratinjau 3D',
+      Icons.view_in_ar_outlined,
+      Icons.view_in_ar_rounded,
+    ),
   ],
   UserRole.warehouse: [
-    RoleTab('armada', 'Armada', Icons.local_shipping_outlined),
-    RoleTab('pengiriman', 'Pengiriman', Icons.route_outlined),
-    RoleTab('riwayat-qr', 'Riwayat QR', Icons.qr_code_outlined),
-    RoleTab('visualisasi', 'Pratinjau 3D', Icons.view_in_ar_outlined),
+    RoleTab(
+      'armada',
+      'Armada',
+      Icons.local_shipping_outlined,
+      Icons.local_shipping_rounded,
+    ),
+    RoleTab(
+      'pengiriman',
+      'Pengiriman',
+      Icons.route_outlined,
+      Icons.route_rounded,
+    ),
+    RoleTab(
+      'riwayat-qr',
+      'Riwayat QR',
+      Icons.qr_code_outlined,
+      Icons.qr_code_rounded,
+    ),
+    RoleTab(
+      'visualisasi',
+      'Pratinjau 3D',
+      Icons.view_in_ar_outlined,
+      Icons.view_in_ar_rounded,
+    ),
   ],
   UserRole.driver: [
-    RoleTab('armada', 'Armada saya', Icons.local_shipping_outlined),
-    RoleTab('riwayat-qr', 'Riwayat QR', Icons.qr_code_outlined),
-    RoleTab('unloading', 'Progres muatan', Icons.qr_code_scanner_outlined),
-    RoleTab('visualisasi', 'Katalog 3D', Icons.view_in_ar_outlined),
+    RoleTab(
+      'armada',
+      'Armada saya',
+      Icons.local_shipping_outlined,
+      Icons.local_shipping_rounded,
+    ),
+    RoleTab(
+      'riwayat-qr',
+      'Riwayat QR',
+      Icons.qr_code_outlined,
+      Icons.qr_code_rounded,
+    ),
+    RoleTab(
+      'unloading',
+      'Progres muatan',
+      Icons.qr_code_scanner_outlined,
+      Icons.qr_code_2_rounded,
+    ),
+    RoleTab(
+      'visualisasi',
+      'Katalog 3D',
+      Icons.view_in_ar_outlined,
+      Icons.view_in_ar_rounded,
+    ),
   ],
 };
 

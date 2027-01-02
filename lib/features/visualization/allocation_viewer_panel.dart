@@ -293,97 +293,102 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
     final hasCargo = alloc != null && alloc.allocatedUnits.isNotEmpty;
     final selectedUnit = _selectedUnit;
 
-    final viewport = ClipRRect(
-      borderRadius: FleetRadius.hero,
-      child: Container(
-        height: wide ? 450 : 300,
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          color: FleetColors.ink,
-          boxShadow: FleetShadows.bento,
-        ),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: ViewerSurface(bus: _bus, onEvent: _onEvent),
+    final String statusText;
+    if (_loadingModel && _viewerError == null) {
+      statusText = 'Memuat model GLB...';
+    } else if (alloc == null) {
+      statusText = 'Kompartemen kosong';
+    } else {
+      statusText =
+          '${alloc.allocationCode ?? 'Alokasi'} · ${alloc.allocatedUnits.length} unit';
+    }
+
+    // Keep ViewerSurface free of ClipRRect/Clip.antiAlias ancestors so Flutter
+    // Web CanvasKit never clips the embedded iframe to 1/devicePixelRatio.
+    final viewport = DecoratedBox(
+      decoration: const BoxDecoration(
+        color: FleetColors.surface,
+        borderRadius: FleetRadius.panel,
+        boxShadow: FleetShadows.bento,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: FleetColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFEBE8E3)),
+              ),
             ),
-            Positioned(
-              right: 12,
-              top: 12,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 6,
+              ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _ViewportIconAction(
-                    tooltip: 'Reset kamera',
-                    icon: Icons.center_focus_strong_outlined,
-                    onPressed: () => _setCamera('reset'),
+                  if (_loadingModel && _viewerError == null) ...[
+                    const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: FleetColors.red,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ] else ...[
+                    Icon(
+                      alloc == null
+                          ? Icons.inventory_2_outlined
+                          : Icons.view_in_ar_outlined,
+                      size: 16,
+                      color: FleetColors.redDark,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      statusText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelMedium?.copyWith(
+                        color: FleetColors.ink,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _ViewportIconAction(
+                  IconButton(
+                    tooltip: 'Reset kamera',
+                    onPressed: () => _setCamera('reset'),
+                    icon: const Icon(
+                      Icons.center_focus_strong_outlined,
+                      size: 18,
+                      color: FleetColors.inkSoft,
+                    ),
+                  ),
+                  IconButton(
                     tooltip: 'Layar penuh',
-                    icon: Icons.fullscreen,
                     onPressed: _openFullscreen,
+                    icon: const Icon(
+                      Icons.fullscreen,
+                      size: 20,
+                      color: FleetColors.inkSoft,
+                    ),
                   ),
                 ],
               ),
             ),
-            if (_loadingModel && _viewerError == null)
-              const Positioned(
-                left: 12,
-                bottom: 12,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Color(0xE61C1C1C),
-                    borderRadius: FleetRadius.pill,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox.square(
-                          dimension: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(width: FleetSpace.sm),
-                        Text(
-                          'Memuat model GLB…',
-                          style: TextStyle(color: Colors.white, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            if (alloc == null && !_loadingModel && _viewerError == null)
-              const Positioned(
-                left: 12,
-                top: 12,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Color(0xD81C1C1C),
-                    borderRadius: FleetRadius.pill,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Text(
-                      'Kompartemen kosong, belum ada muatan',
-                      style: TextStyle(color: Colors.white, fontSize: 11),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+          ),
+          SizedBox(
+            height: wide ? 440 : 320,
+            width: double.infinity,
+            child: ColoredBox(
+              color: FleetColors.background,
+              child: ViewerSurface(bus: _bus, onEvent: _onEvent),
+            ),
+          ),
+        ],
       ),
     );
 
@@ -621,31 +626,6 @@ class _AllocationViewerPanelState extends ConsumerState<AllocationViewerPanel> {
           ],
         ],
       ],
-    );
-  }
-}
-
-class _ViewportIconAction extends StatelessWidget {
-  const _ViewportIconAction({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xCC1C1C1C),
-      shape: const CircleBorder(),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 18, color: Colors.white),
-      ),
     );
   }
 }

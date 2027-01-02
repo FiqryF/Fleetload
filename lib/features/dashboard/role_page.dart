@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
+import '../../core/widgets/bento_ui.dart';
+import '../../core/widgets/dispatch_art.dart';
 import '../../core/widgets/ui.dart';
 import '../allocation/presentation/allocation_screen.dart';
 import '../allocation/presentation/driver_allocation_screen.dart';
@@ -39,7 +42,7 @@ class RolePage extends ConsumerWidget {
         !wide &&
         accountId != null &&
         ((role == UserRole.driver &&
-                (tab.segment == 'peta' || tab.segment == 'tugas')));
+            (tab.segment == 'peta' || tab.segment == 'tugas')));
 
     if (isFullBleedMap) {
       return ShipmentWorkspace(
@@ -53,57 +56,182 @@ class RolePage extends ConsumerWidget {
       );
     }
 
-    final heading = Theme.of(context).textTheme;
-    final title = switch ((role, tab.segment)) {
-      (UserRole.warehouse, 'beranda') => 'Persiapan muatan',
-      (UserRole.driver, 'beranda') => 'Perjalanan saya',
-      _ => tab.label,
-    };
+    if (isHome && !wide) {
+      return SingleChildScrollView(
+        key: PageStorageKey((role, tab.segment)),
+        padding: EdgeInsets.zero,
+        child: switch (role) {
+          UserRole.admin => AdminHome(accountId: accountId, fullBleedTop: true),
+          UserRole.warehouse => WarehouseHome(
+            accountId: accountId,
+            fullBleedTop: true,
+          ),
+          UserRole.driver => DriverHome(
+            accountId: accountId,
+            fullBleedTop: true,
+          ),
+        },
+      );
+    }
+
+    if (isHome) {
+      return SingleChildScrollView(
+        key: PageStorageKey((role, tab.segment)),
+        padding: const EdgeInsets.fromLTRB(
+          FleetSpace.xxl,
+          FleetSpace.lg,
+          FleetSpace.xxl,
+          FleetSpace.xxl,
+        ),
+        child: ContentWidth(
+          child: switch (role) {
+            UserRole.admin => AdminHome(accountId: accountId),
+            UserRole.warehouse => WarehouseHome(accountId: accountId),
+            UserRole.driver => DriverHome(accountId: accountId),
+          },
+        ),
+      );
+    }
+
+    final (photoKey, title, caption) = _tabHeroMeta(role, tab);
+    final hero = FleetReferenceHero(
+      photoKey: photoKey,
+      fullBleedTop: !wide,
+      minHeight: wide ? 176 : 196,
+      topLeading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              color: FleetColors.redWash,
+              borderRadius: BorderRadius.all(Radius.circular(9)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(5),
+              child: FleetEmblem(width: 16),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'FleetLoad',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+      topActions: [
+        if (!wide)
+          FleetHeroAction(
+            icon: Icons.person_outline,
+            tooltip: 'Profil',
+            onTap: () => context.push('/profil'),
+          ),
+      ],
+      subtitle: role.label,
+      title: title,
+      caption: caption,
+    );
+
+    final content = _buildContent(accountId);
+    if (!wide) {
+      return SingleChildScrollView(
+        key: PageStorageKey((role, tab.segment)),
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            hero,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FleetSpace.lg,
+                FleetSpace.lg,
+                FleetSpace.lg,
+                FleetSpace.xl,
+              ),
+              child: content,
+            ),
+          ],
+        ),
+      );
+    }
 
     return SingleChildScrollView(
       key: PageStorageKey((role, tab.segment)),
-      padding: EdgeInsets.fromLTRB(
-        wide ? FleetSpace.xxl : FleetSpace.lg,
-        wide ? FleetSpace.lg : FleetSpace.sm,
-        wide ? FleetSpace.xxl : FleetSpace.lg,
-        wide ? FleetSpace.xxl : FleetSpace.xl,
+      padding: const EdgeInsets.fromLTRB(
+        FleetSpace.xxl,
+        FleetSpace.lg,
+        FleetSpace.xxl,
+        FleetSpace.xxl,
       ),
       child: ContentWidth(
-        child: isHome
-            ? switch (role) {
-                UserRole.admin => AdminHome(accountId: accountId),
-                UserRole.warehouse => WarehouseHome(accountId: accountId),
-                UserRole.driver => DriverHome(accountId: accountId),
-              }
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: wide
-                              ? heading.headlineLarge
-                              : heading.headlineMedium,
-                        ),
-                      ),
-                      Text(
-                        role.label,
-                        style: heading.labelMedium?.copyWith(
-                          color: FleetColors.redDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: FleetSpace.lg),
-                  _buildContent(accountId),
-                ],
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            hero,
+            const SizedBox(height: FleetSpace.lg),
+            content,
+          ],
+        ),
       ),
     );
   }
+
+  (String, String, String) _tabHeroMeta(UserRole role, RoleTab tab) =>
+      switch ((role, tab.segment)) {
+        (UserRole.driver, 'armada') => (
+          'freight_highway',
+          'Armada saya',
+          'Spesifikasi kendaraan dan kapasitas ruang angkut yang ditugaskan.',
+        ),
+        (_, 'armada') => (
+          'freight_highway',
+          'Armada',
+          'Kelola katalog kendaraan, dimensi ruang angkut, dan status operasional.',
+        ),
+        (UserRole.driver, 'muatan') => (
+          'warehouse_dock',
+          'Muatan saya',
+          'Daftar muatan terkonfirmasi beserta urutan muat 3D.',
+        ),
+        (_, 'muatan') => (
+          'warehouse_dock',
+          'Muatan',
+          'Pantau barang masuk, dimensi unit, dan kesiapan label QR.',
+        ),
+        (_, 'alokasi') => (
+          'dispatch_hub',
+          'Alokasi 3D',
+          'Susun penempatan muatan ke ruang angkut dan tinjau hasil secara visual.',
+        ),
+        (_, 'distribusi') || (_, 'pengiriman') => (
+          'freight_highway',
+          tab.label,
+          'Jadwalkan pengiriman dan pantau posisi armada aktif.',
+        ),
+        (_, 'loading') || (_, 'unloading') => (
+          'qr_warehouse_scan',
+          tab.label,
+          'Verifikasi muat dan bongkar setiap unit secara berurutan dengan QR.',
+        ),
+        (_, 'riwayat-qr') => (
+          'qr_warehouse_scan',
+          'Riwayat QR',
+          'Log lengkap pemindaian QR yang diterima maupun ditolak.',
+        ),
+        (_, 'laporan') => (
+          'dispatch_hub',
+          'Laporan',
+          'Ringkasan operasional terfilter dengan dukungan ekspor CSV dan PDF.',
+        ),
+        (_, 'riwayat') => (
+          'dispatch_hub',
+          'Riwayat',
+          'Catatan pengiriman dan aktivitas operasional sebelumnya.',
+        ),
+        _ => ('dispatch_hub', tab.label, 'Operasional harian FleetLoad.'),
+      };
 
   Widget _buildContent(String? accountId) => switch ((role, tab.segment)) {
     (UserRole.admin, 'laporan') when accountId != null => ReportWorkspace(
@@ -157,6 +285,7 @@ class RolePage extends ConsumerWidget {
     ),
     (_, 'armada') || (_, 'muatan') when accountId != null => InventoryScreen(
       key: ValueKey((accountId, role, tab.segment)),
+      showHeader: false,
       scope: (
         accountId: accountId,
         role: role,

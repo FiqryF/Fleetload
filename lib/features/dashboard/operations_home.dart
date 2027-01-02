@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,45 +7,61 @@ import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/asset_catalog.dart';
 import '../../core/widgets/bento_ui.dart';
 import '../auth/domain/profile.dart';
+import '../auth/presentation/auth_controller.dart';
 import 'operational_dashboard.dart';
 
-class WarehouseHome extends StatelessWidget {
-  const WarehouseHome({super.key, required this.accountId});
+String _firstNameGreeting(String? fullName) {
+  final trimmed = (fullName ?? '').trim();
+  if (trimmed.isEmpty) return 'Halo, Tim FleetLoad';
+  final first = trimmed.split(RegExp(r'\s+')).first;
+  return 'Halo, $first';
+}
+
+class WarehouseHome extends ConsumerWidget {
+  const WarehouseHome({
+    super.key,
+    required this.accountId,
+    this.fullBleedTop = false,
+  });
+
   final String? accountId;
+  final bool fullBleedTop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    return Column(
+    final profile = ref.watch(authControllerProvider).profile;
+
+    final hero = FleetReferenceHero(
+      photoKey: 'warehouse_dock',
+      fullBleedTop: fullBleedTop,
+      minHeight: fullBleedTop ? 210 : 204,
+      topLeading: Text(
+        _firstNameGreeting(profile?.fullName),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: text.titleMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      topActions: [
+        if (fullBleedTop)
+          FleetHeroAction(
+            icon: Icons.person_outline,
+            tooltip: 'Profil',
+            onTap: () => context.push('/profil'),
+          ),
+      ],
+      subtitle: 'Petugas Gudang',
+      title: 'Persiapan muatan',
+      caption:
+          'Siapkan inventaris barang, tinjau alokasi 3D, dan verifikasi QR dermaga.',
+    );
+
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FleetPhotoHero(
-          photoKey: 'warehouse_dock',
-          label: 'Petugas Gudang',
-          title: 'Persiapan muatan',
-          subtitle:
-              'Siapkan inventaris barang, tinjau susunan 3D, dan verifikasi QR di dermaga.',
-          minHeight: 182,
-          actions: [
-            FilledButton.icon(
-              onPressed: () => context.go(rolePath(UserRole.warehouse, 'loading')),
-              icon: const Icon(Icons.qr_code_scanner_outlined, size: 18),
-              label: const Text('Buka QR Loading'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  context.push(rolePath(UserRole.warehouse, 'armada')),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.14),
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white38),
-              ),
-              icon: const Icon(Icons.local_shipping_outlined, size: 18),
-              label: const Text('Lihat armada'),
-            ),
-          ],
-        ),
-        const SizedBox(height: FleetSpace.lg),
         OperationalDashboard(accountId: accountId, role: UserRole.warehouse),
         const SizedBox(height: FleetSpace.xl),
         Text('Urutan kerja gudang', style: text.titleLarge),
@@ -105,6 +122,24 @@ class WarehouseHome extends StatelessWidget {
             icon: const Icon(Icons.route_outlined, size: 18),
             label: const Text('Lihat pengiriman'),
           ),
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        Padding(
+          padding: fullBleedTop
+              ? const EdgeInsets.fromLTRB(
+                  FleetSpace.lg,
+                  FleetSpace.lg,
+                  FleetSpace.lg,
+                  FleetSpace.xl,
+                )
+              : const EdgeInsets.only(top: FleetSpace.lg),
+          child: body,
         ),
       ],
     );
@@ -172,32 +207,51 @@ class _WorkflowStep extends StatelessWidget {
   }
 }
 
-class DriverHome extends StatelessWidget {
-  const DriverHome({super.key, required this.accountId});
+class DriverHome extends ConsumerWidget {
+  const DriverHome({
+    super.key,
+    required this.accountId,
+    this.fullBleedTop = false,
+  });
+
   final String? accountId;
+  final bool fullBleedTop;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final profile = ref.watch(authControllerProvider).profile;
+
+    final hero = FleetReferenceHero(
+      photoKey: 'freight_highway',
+      fullBleedTop: fullBleedTop,
+      minHeight: fullBleedTop ? 210 : 204,
+      topLeading: Text(
+        _firstNameGreeting(profile?.fullName),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: text.titleMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      topActions: [
+        if (fullBleedTop)
+          FleetHeroAction(
+            icon: Icons.person_outline,
+            tooltip: 'Profil',
+            onTap: () => context.push('/profil'),
+          ),
+      ],
+      subtitle: 'Pengemudi',
+      title: 'Perjalanan saya',
+      caption:
+          'Periksa tugas pengiriman aktif, muatan terkonfirmasi, dan rute GPS.',
+    );
+
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FleetPhotoHero(
-          photoKey: 'freight_highway',
-          label: 'Pengemudi',
-          title: 'Perjalanan saya',
-          subtitle:
-              'Cek muatan terkonfirmasi, rute pengiriman, dan progres bongkar.',
-          minHeight: 182,
-          actions: [
-            FilledButton.icon(
-              onPressed: () =>
-                  context.push(rolePath(UserRole.driver, 'armada')),
-              icon: const Icon(Icons.local_shipping_outlined, size: 18),
-              label: const Text('Lihat armada saya'),
-            ),
-          ],
-        ),
-        const SizedBox(height: FleetSpace.lg),
         OperationalDashboard(accountId: accountId, role: UserRole.driver),
         const SizedBox(height: FleetSpace.lg),
         LayoutBuilder(
@@ -233,6 +287,24 @@ class DriverHome extends StatelessWidget {
               ],
             );
           },
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        Padding(
+          padding: fullBleedTop
+              ? const EdgeInsets.fromLTRB(
+                  FleetSpace.lg,
+                  FleetSpace.lg,
+                  FleetSpace.lg,
+                  FleetSpace.xl,
+                )
+              : const EdgeInsets.only(top: FleetSpace.lg),
+          child: body,
         ),
       ],
     );

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,11 +7,25 @@ import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/asset_catalog.dart';
 import '../../core/widgets/bento_ui.dart';
 import '../auth/domain/profile.dart';
+import '../auth/presentation/auth_controller.dart';
 import 'operational_dashboard.dart';
 
-class AdminHome extends StatelessWidget {
-  const AdminHome({super.key, required this.accountId});
+String _firstNameGreeting(String? fullName) {
+  final trimmed = (fullName ?? '').trim();
+  if (trimmed.isEmpty) return 'Halo, Tim FleetLoad';
+  final first = trimmed.split(RegExp(r'\s+')).first;
+  return 'Halo, $first';
+}
+
+class AdminHome extends ConsumerWidget {
+  const AdminHome({
+    super.key,
+    required this.accountId,
+    this.fullBleedTop = false,
+  });
+
   final String? accountId;
+  final bool fullBleedTop;
 
   static const _links = [
     ('armada', 'Armada', 'Katalog & unit aktif', Icons.local_shipping_outlined),
@@ -26,38 +41,39 @@ class AdminHome extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    return Column(
+    final profile = ref.watch(authControllerProvider).profile;
+    final hero = FleetReferenceHero(
+      photoKey: 'dispatch_hub',
+      fullBleedTop: fullBleedTop,
+      minHeight: fullBleedTop ? 214 : 206,
+      topLeading: Text(
+        _firstNameGreeting(profile?.fullName),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: text.titleMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      topActions: [
+        if (fullBleedTop)
+          FleetHeroAction(
+            icon: Icons.person_outline,
+            tooltip: 'Profil',
+            onTap: () => context.push('/profil'),
+          ),
+      ],
+      subtitle: 'Admin Logistik',
+      title: 'Ringkasan operasi',
+      caption:
+          'Pantau kesiapan armada, muatan menunggu, dan alokasi aktif dalam satu layar.',
+    );
+
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FleetPhotoHero(
-          photoKey: 'dispatch_hub',
-          label: 'Admin Logistik',
-          title: 'Ringkasan operasi',
-          subtitle:
-              'Pantau armada aktif, susun muatan 3D, dan kawal distribusi harian.',
-          minHeight: 196,
-          actions: [
-            FilledButton.icon(
-              onPressed: () => context.go(rolePath(UserRole.admin, 'alokasi')),
-              icon: const Icon(Icons.view_in_ar_outlined, size: 18),
-              label: const Text('Alokasi 3D'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  context.go(rolePath(UserRole.admin, 'distribusi')),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.14),
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white38),
-              ),
-              icon: const Icon(Icons.route_outlined, size: 18),
-              label: const Text('Distribusi'),
-            ),
-          ],
-        ),
-        const SizedBox(height: FleetSpace.lg),
         OperationalDashboard(accountId: accountId, role: UserRole.admin),
         const SizedBox(height: FleetSpace.xl),
         LayoutBuilder(
@@ -113,6 +129,24 @@ class AdminHome extends StatelessWidget {
               ],
             );
           },
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        Padding(
+          padding: fullBleedTop
+              ? const EdgeInsets.fromLTRB(
+                  FleetSpace.lg,
+                  FleetSpace.lg,
+                  FleetSpace.lg,
+                  FleetSpace.xl,
+                )
+              : const EdgeInsets.only(top: FleetSpace.lg),
+          child: body,
         ),
       ],
     );

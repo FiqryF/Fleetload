@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/fleet_theme.dart';
-import '../../../core/widgets/asset_catalog.dart';
 import '../../../core/widgets/bento_ui.dart';
 import '../../../core/widgets/dispatch_art.dart';
 import '../../../core/widgets/ui.dart';
@@ -37,63 +36,100 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: FleetColors.background,
-    appBar: AppBar(
-      toolbarHeight: 64,
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    return Scaffold(
       backgroundColor: FleetColors.background,
-      titleSpacing: 0,
-      title: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: FleetSpace.lg),
+      body: wide ? _desktopBody(context) : _mobileBody(context),
+    );
+  }
+
+  Widget _desktopBody(BuildContext context) => SafeArea(
+    child: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: FleetSpace.xxl,
+          vertical: FleetSpace.xl,
+        ),
         child: ContentWidth(
-          child: Align(alignment: Alignment.centerLeft, child: Brand()),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                flex: 6,
+                child: _loginHero(context, fullBleedTop: false),
+              ),
+              const SizedBox(width: FleetSpace.xl),
+              Expanded(
+                flex: 4,
+                child: ContentWidth(
+                  maxWidth: 420,
+                  child: _formPanel(context),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
-    body: SafeArea(
-      top: false,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final wide = box.maxWidth >= 900;
-          final inset = wide ? FleetSpace.xxl : FleetSpace.lg;
-          return SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: inset,
-              vertical: wide ? FleetSpace.xl : FleetSpace.md,
-            ),
-            child: ContentWidth(
-              child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const Expanded(flex: 6, child: _LogisticsHero()),
-                        const SizedBox(width: FleetSpace.xl),
-                        Expanded(
-                          flex: 4,
-                          child: ContentWidth(
-                            maxWidth: 420,
-                            child: _formPanel(context),
-                          ),
-                        ),
-                      ],
-                    )
-                  : ContentWidth(
-                      maxWidth: 520,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const _LogisticsHero(compact: true),
-                          const SizedBox(height: FleetSpace.lg),
-                          _formPanel(context),
-                        ],
-                      ),
-                    ),
-            ),
-          );
-        },
-      ),
+  );
+
+  Widget _mobileBody(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _loginHero(context, fullBleedTop: true),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            FleetSpace.lg,
+            FleetSpace.lg,
+            FleetSpace.lg,
+            FleetSpace.xl,
+          ),
+          child: ContentWidth(
+            maxWidth: 520,
+            child: _formPanel(context),
+          ),
+        ),
+      ],
     ),
   );
+
+  Widget _loginHero(BuildContext context, {required bool fullBleedTop}) =>
+      FleetReferenceHero(
+        photoKey: 'dispatch_hub',
+        fullBleedTop: fullBleedTop,
+        minHeight: fullBleedTop ? 236 : 440,
+        topLeading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: FleetColors.redWash,
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(6),
+                child: FleetEmblem(width: 20),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'FleetLoad',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        subtitle: 'Sistem Operasi Logistik',
+        title: 'Satu ruang untuk\noperasi logistik.',
+        caption: fullBleedTop
+            ? 'Alokasi muatan 3D, verifikasi QR gudang, dan pantauan distribusi armada.'
+            : 'Alokasi muatan 3D, audit QR gudang, dan pantauan distribusi armada dalam satu alur kerja.',
+      );
 
   Widget _formPanel(BuildContext context) => FleetBentoTile(
     padding: const EdgeInsets.all(FleetSpace.xl),
@@ -181,89 +217,4 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ),
   );
-}
-
-class _LogisticsHero extends StatelessWidget {
-  const _LogisticsHero({this.compact = false});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return ClipRRect(
-      borderRadius: FleetRadius.hero,
-      child: Container(
-        height: compact ? 200 : 500,
-        decoration: const BoxDecoration(
-          color: FleetColors.ink,
-          boxShadow: FleetShadows.bento,
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              editorialPhotoAsset('dispatch_hub'),
-              fit: BoxFit.cover,
-              alignment: Alignment.center,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) =>
-                  const DispatchArt(alignment: Alignment(.50, .38)),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x551C1C1C),
-                    Color(0xBA1C1C1C),
-                    Color(0xF01C1C1C),
-                  ],
-                  stops: [0.0, 0.55, 1.0],
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.all(compact ? FleetSpace.lg : FleetSpace.xxl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: FleetColors.redWash,
-                      borderRadius: FleetRadius.control,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.all(compact ? 8 : FleetSpace.md),
-                      child: FleetEmblem(width: compact ? 22 : 28),
-                    ),
-                  ),
-                  SizedBox(height: compact ? FleetSpace.sm : FleetSpace.lg),
-                  Text(
-                    'Satu ruang untuk\noperasi logistik.',
-                    style: (compact ? text.headlineSmall : text.displayMedium)
-                        ?.copyWith(color: Colors.white),
-                  ),
-                  if (!compact) ...[
-                    const SizedBox(height: FleetSpace.sm),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Text(
-                        'Alokasi muatan 3D, verifikasi QR gudang, dan pantauan distribusi armada dalam satu alur kerja.',
-                        style: text.bodyLarge?.copyWith(
-                          color: const Color(0xFFEAE7E1),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
