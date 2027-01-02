@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class FleetColors {
@@ -39,37 +40,17 @@ abstract final class FleetRadius {
 
 abstract final class FleetShadows {
   static const bento = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x0F1C1C1C),
-      blurRadius: 22,
-      offset: Offset(0, 6),
-    ),
-    BoxShadow(
-      color: Color(0x061C1C1C),
-      blurRadius: 4,
-      offset: Offset(0, 1),
-    ),
+    BoxShadow(color: Color(0x0F1C1C1C), blurRadius: 22, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x061C1C1C), blurRadius: 4, offset: Offset(0, 1)),
   ];
 
   static const floatingDock = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x2E1C1C1C),
-      blurRadius: 28,
-      offset: Offset(0, 10),
-    ),
-    BoxShadow(
-      color: Color(0x141C1C1C),
-      blurRadius: 6,
-      offset: Offset(0, 2),
-    ),
+    BoxShadow(color: Color(0x2E1C1C1C), blurRadius: 28, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x141C1C1C), blurRadius: 6, offset: Offset(0, 2)),
   ];
 
   static const sheet = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x1F1C1C1C),
-      blurRadius: 28,
-      offset: Offset(0, -6),
-    ),
+    BoxShadow(color: Color(0x1F1C1C1C), blurRadius: 28, offset: Offset(0, -6)),
   ];
 }
 
@@ -82,6 +63,40 @@ abstract final class FleetMotion {
 abstract final class FleetElevation {
   static const overlay = 12.0;
 }
+
+const _webHeading = TextStyle(
+  fontFamily: 'Manrope',
+  fontWeight: FontWeight.w700,
+  letterSpacing: -0.25,
+);
+const _webBody = TextStyle(
+  fontFamily: 'Inter',
+  fontWeight: FontWeight.w400,
+  letterSpacing: 0,
+);
+const _webLabel = TextStyle(
+  fontFamily: 'Inter',
+  fontWeight: FontWeight.w600,
+  letterSpacing: 0,
+);
+
+TextTheme _fleetWebTypography() => TextTheme(
+  displayLarge: _webHeading.copyWith(fontSize: 56, height: 1.1),
+  displayMedium: _webHeading.copyWith(fontSize: 48, height: 1.12),
+  displaySmall: _webHeading.copyWith(fontSize: 40, height: 1.16),
+  headlineLarge: _webHeading.copyWith(fontSize: 36, height: 1.16),
+  headlineMedium: _webHeading.copyWith(fontSize: 30, height: 1.2),
+  headlineSmall: _webHeading.copyWith(fontSize: 24, height: 1.25),
+  titleLarge: _webHeading.copyWith(fontSize: 20, height: 1.3),
+  titleMedium: _webLabel.copyWith(fontSize: 16, height: 1.4),
+  titleSmall: _webLabel.copyWith(fontSize: 14, height: 1.4),
+  bodyLarge: _webBody.copyWith(fontSize: 16, height: 1.55),
+  bodyMedium: _webBody.copyWith(fontSize: 14, height: 1.5),
+  bodySmall: _webBody.copyWith(fontSize: 13, height: 1.45),
+  labelLarge: _webLabel.copyWith(fontSize: 14, height: 1.35),
+  labelMedium: _webLabel.copyWith(fontSize: 13, height: 1.35),
+  labelSmall: _webLabel.copyWith(fontSize: 12, height: 1.35),
+);
 
 ThemeData fleetTheme() {
   const controlShape = RoundedRectangleBorder(
@@ -110,7 +125,10 @@ ThemeData fleetTheme() {
     outlineVariant: FleetColors.border,
   );
   const heading = TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700);
-  const label = TextStyle(fontWeight: FontWeight.w600);
+  const label = TextStyle(
+    fontWeight: FontWeight.w600,
+    letterSpacing: kIsWeb ? 0 : null,
+  );
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: FleetColors.background,
@@ -121,41 +139,43 @@ ThemeData fleetTheme() {
       selectionColor: FleetColors.redWash,
       selectionHandleColor: FleetColors.red,
     ),
-    textTheme: TextTheme(
-      displayMedium: heading.copyWith(
-        fontSize: 52,
-        height: 1.04,
-        letterSpacing: -1.8,
-      ),
-      headlineLarge: heading.copyWith(
-        fontSize: 36,
-        height: 1.1,
-        letterSpacing: -1.1,
-      ),
-      headlineMedium: heading.copyWith(
-        fontSize: 28,
-        height: 1.14,
-        letterSpacing: -0.8,
-      ),
-      headlineSmall: heading.copyWith(
-        fontSize: 23,
-        height: 1.2,
-        letterSpacing: -0.5,
-      ),
-      titleLarge: heading.copyWith(
-        fontSize: 19,
-        height: 1.24,
-        letterSpacing: -0.3,
-      ),
-      titleMedium: label.copyWith(fontSize: 15, height: 1.3),
-      titleSmall: label.copyWith(fontSize: 14, height: 1.3),
-      bodyLarge: const TextStyle(fontSize: 15, height: 1.48),
-      bodyMedium: const TextStyle(fontSize: 14, height: 1.45),
-      bodySmall: const TextStyle(fontSize: 12, height: 1.38),
-      labelLarge: label.copyWith(fontSize: 14),
-      labelMedium: label.copyWith(fontSize: 12),
-      labelSmall: label.copyWith(fontSize: 11),
-    ),
+    textTheme: kIsWeb
+        ? _fleetWebTypography()
+        : TextTheme(
+            displayMedium: heading.copyWith(
+              fontSize: 52,
+              height: 1.04,
+              letterSpacing: -1.8,
+            ),
+            headlineLarge: heading.copyWith(
+              fontSize: 36,
+              height: 1.1,
+              letterSpacing: -1.1,
+            ),
+            headlineMedium: heading.copyWith(
+              fontSize: 28,
+              height: 1.14,
+              letterSpacing: -0.8,
+            ),
+            headlineSmall: heading.copyWith(
+              fontSize: 23,
+              height: 1.2,
+              letterSpacing: -0.5,
+            ),
+            titleLarge: heading.copyWith(
+              fontSize: 19,
+              height: 1.24,
+              letterSpacing: -0.3,
+            ),
+            titleMedium: label.copyWith(fontSize: 15, height: 1.3),
+            titleSmall: label.copyWith(fontSize: 14, height: 1.3),
+            bodyLarge: const TextStyle(fontSize: 15, height: 1.48),
+            bodyMedium: const TextStyle(fontSize: 14, height: 1.45),
+            bodySmall: const TextStyle(fontSize: 12, height: 1.38),
+            labelLarge: label.copyWith(fontSize: 14),
+            labelMedium: label.copyWith(fontSize: 12),
+            labelSmall: label.copyWith(fontSize: 11),
+          ),
     appBarTheme: const AppBarTheme(
       backgroundColor: FleetColors.background,
       foregroundColor: FleetColors.ink,

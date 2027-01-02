@@ -565,7 +565,7 @@ class _ReportWorkspaceState extends ConsumerState<ReportWorkspace> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final r in rows) ...[
-                  _MobileReportCard(row: r, columns: columns),
+                  _MobileReportCard(type: _type, row: r, columns: columns),
                   const SizedBox(height: FleetSpace.sm),
                 ],
               ],
@@ -607,22 +607,23 @@ class _ReportWorkspaceState extends ConsumerState<ReportWorkspace> {
 }
 
 class _MobileReportCard extends StatelessWidget {
-  const _MobileReportCard({required this.row, required this.columns});
+  const _MobileReportCard({
+    required this.type,
+    required this.row,
+    required this.columns,
+  });
 
+  final ReportType type;
   final ReportRow row;
   final List<ReportColumn> columns;
 
-  String _clean(Object? value, ReportColumn col) {
-    final raw = col.format(value).replaceAll('—', '-').replaceAll('_', ' ');
-    if (col.key == 'type' && raw != '-' && raw.isNotEmpty) {
-      return raw
-          .split(' ')
-          .map(
-            (w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}',
-          )
-          .join(' ');
-    }
-    return raw;
+  String _titleCase(Object? value) {
+    final raw = (value?.toString() ?? '').replaceAll('_', ' ').trim();
+    if (raw.isEmpty) return '';
+    return raw
+        .split(' ')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
   }
 
   StatusTone _toneFor(String status) => switch (status.toLowerCase()) {
@@ -634,29 +635,86 @@ class _MobileReportCard extends StatelessWidget {
     _ => StatusTone.neutral,
   };
 
+  String _fmtDate(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '-';
+    return formatIdDate(parsed);
+  }
+
+  num? _asNum(Object? value) => value is num ? value : null;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final titleCol = columns.first;
-    final nameCol = columns.length > 1 && columns[1].key != 'status'
-        ? columns[1]
-        : null;
-    final statusCol = columns.where((c) => c.key == 'status').firstOrNull;
-    final detailCols = columns.where((c) {
-      if (c.key == titleCol.key || c.key == nameCol?.key || c.key == 'status') {
-        return false;
-      }
-      final val = _clean(row[c.key], c).trim();
-      // Hide empty placeholder percentage fields so cards stay scannable.
-      if (val == '-' &&
-          (c.label.contains('%') || c.key.contains('util') || c.key.contains('percent'))) {
-        return false;
-      }
-      return true;
-    }).toList();
+    final code = row['code']?.toString() ?? '-';
+    final name = row['name']?.toString() ?? '-';
+    final rawStatus = row['status']?.toString() ?? '';
+    final statusText = statusLabel(rawStatus);
+
+    final subtitle = switch (type) {
+      ReportType.fleet => [
+        _titleCase(row['type']),
+        (row['plate']?.toString() ?? '').trim(),
+      ].where((s) => s.isNotEmpty).join(' · '),
+      ReportType.cargo => statusLabel(row['category']),
+      ReportType.allocation =>
+        _asNum(row['unallocated']) != null && (_asNum(row['unallocated'])! > 0)
+            ? 'Sisa belum teralokasi: ${formatIdNumber(_asNum(row['unallocated'])!, maxDecimals: 0)} unit'
+            : '',
+      ReportType.shipment => [
+        (row['origin']?.toString() ?? '').trim(),
+        (row['destination']?.toString() ?? '').trim(),
+      ].where((s) => s.isNotEmpty).join(' → '),
+    };
+
+    final kpis = <(String label, String value)>[
+      ...switch (type) {
+        ReportType.fleet => [
+          if (_asNum(row['weight']) case final w?)
+            ('Kapasitas muat', '${formatIdNumber(w)} kg'),
+          if (_asNum(row['volume']) case final v?)
+            ('Kompartemen', '${formatIdNumber(v)} m³'),
+          if (_asNum(row['volume_pct']) case final vp?)
+            ('Util. volume', '${formatIdNumber(vp, maxDecimals: 1)}%'),
+        ],
+        ReportType.cargo => [
+          if (_asNum(row['units']) case final u?)
+            ('Jumlah', '${formatIdNumber(u, maxDecimals: 0)} unit'),
+          if (_asNum(row['weight']) case final w?)
+            ('Total berat', '${formatIdNumber(w)} kg'),
+          if (_asNum(row['volume']) case final v?)
+            ('Volume', '${formatIdNumber(v)} m³'),
+        ],
+        ReportType.allocation => [
+          if (_asNum(row['units']) case final u?)
+            ('Dialokasi', '${formatIdNumber(u, maxDecimals: 0)} unit'),
+          if (_asNum(row['volume_pct']) case final vp?)
+            ('Volume', '${formatIdNumber(vp, maxDecimals: 1)}%'),
+          if (_asNum(row['weight_pct']) case final wp?)
+            ('Berat', '${formatIdNumber(wp, maxDecimals: 1)}%'),
+        ],
+        ReportType.shipment => [
+          (
+            'Pengemudi',
+            (row['driver']?.toString() ?? '').trim().isEmpty
+                ? 'Belum ditugaskan'
+                : row['driver'].toString(),
+          ),
+          if (row['completed'] != null)
+            ('Selesai', _fmtDate(row['completed']))
+          else if (row['arrived'] != null)
+            ('Tiba', _fmtDate(row['arrived']))
+          else if (row['departed'] != null)
+            ('Berangkat', _fmtDate(row['departed'])),
+        ],
+      },
+    ];
+
+    final driverName = (row['driver']?.toString() ?? '').trim();
 
     return FleetBentoTile(
       padding: const EdgeInsets.all(FleetSpace.lg),
+      borderColor: FleetColors.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -664,69 +722,67 @@ class _MobileReportCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _clean(row[titleCol.key], titleCol),
-                      style: text.labelLarge?.copyWith(
-                        color: FleetColors.redDark,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (nameCol != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        _clean(row[nameCol.key], nameCol),
-                        style: text.titleMedium?.copyWith(
-                          color: FleetColors.ink,
-                        ),
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  name,
+                  style: text.titleMedium?.copyWith(
+                    color: FleetColors.ink,
+                  ),
                 ),
               ),
-              if (statusCol != null) ...[
-                const SizedBox(width: FleetSpace.sm),
-                FleetStatus(
-                  _clean(row[statusCol.key], statusCol),
-                  tone: _toneFor(row[statusCol.key]?.toString() ?? ''),
+              const SizedBox(width: FleetSpace.sm),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: FleetStatus(statusText, tone: _toneFor(rawStatus)),
+              ),
+            ],
+          ),
+          const SizedBox(height: FleetSpace.xs),
+          Text(
+            subtitle.isEmpty ? code : '$code · $subtitle',
+            style: text.bodySmall?.copyWith(
+              color: FleetColors.muted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          if (kpis.isNotEmpty) ...[
+            const SizedBox(height: FleetSpace.md),
+            const Divider(height: 1),
+            const SizedBox(height: FleetSpace.md),
+            Wrap(
+              spacing: FleetSpace.xl,
+              runSpacing: FleetSpace.sm,
+              children: [
+                for (final (label, value) in kpis)
+                  _CardField(label: label, value: value),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: FleetSpace.md,
+            runSpacing: FleetSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                _fmtDate(row['date']),
+                style: text.bodySmall?.copyWith(
+                  color: FleetColors.muted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+              if (type == ReportType.fleet) ...[
+                Text(
+                  driverName.isEmpty ? 'Belum ditugaskan' : driverName,
+                  style: text.bodySmall?.copyWith(
+                    color: FleetColors.muted,
+                  ),
+                ),
+              ] else if (type == ReportType.cargo &&
+                  row['fragile'] == true) ...[
+                const FleetStatus('Pecah belah', tone: StatusTone.warning),
               ],
             ],
           ),
-          if (detailCols.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(height: 1, color: Color(0xFFECEAE6)),
-            ),
-            for (var i = 0; i < detailCols.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _CardField(
-                      label: detailCols[i].label,
-                      value: _clean(row[detailCols[i].key], detailCols[i]),
-                    ),
-                  ),
-                  const SizedBox(width: FleetSpace.md),
-                  Expanded(
-                    child: i + 1 < detailCols.length
-                        ? _CardField(
-                            label: detailCols[i + 1].label,
-                            value: _clean(
-                              row[detailCols[i + 1].key],
-                              detailCols[i + 1],
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-            ],
-          ],
         ],
       ),
     );
@@ -742,20 +798,17 @@ class _CardField extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: text.labelSmall?.copyWith(color: FleetColors.muted),
+          style: text.bodySmall?.copyWith(color: FleetColors.muted),
         ),
         const SizedBox(height: 2),
         Text(
           value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: text.bodySmall?.copyWith(
+          style: text.titleMedium?.copyWith(
             color: FleetColors.ink,
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],

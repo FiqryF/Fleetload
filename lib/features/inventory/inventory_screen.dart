@@ -1,9 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/asset_catalog.dart';
 import '../../core/widgets/bento_ui.dart';
@@ -366,29 +364,37 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           ),
           const SizedBox(height: FleetSpace.md),
         ],
-        Wrap(
-          spacing: FleetSpace.sm,
-          runSpacing: FleetSpace.sm,
-          children: [
-            if (kind.canAdd(scope.role))
-              FilledButton.icon(
-                onPressed: _mutating ? null : _edit,
-                icon: const Icon(Icons.add),
-                label: Text('Tambah ${kind.item}'),
+        if (kind.canAdd(scope.role))
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _mutating ? null : _edit,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(
+                    'Tambah ${kind.item}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
-            OutlinedButton.icon(
+              const SizedBox(width: FleetSpace.sm),
+              OutlinedButton.icon(
+                onPressed: _mutating || query.isLoading ? null : _refresh,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Muat ulang'),
+              ),
+            ],
+          )
+        else
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
               onPressed: _mutating || query.isLoading ? null : _refresh,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh, size: 18),
               label: const Text('Muat ulang'),
             ),
-            if (!kind.isFleet && scope.role == UserRole.warehouse)
-              TextButton.icon(
-                onPressed: () => context.go(rolePath(scope.role, 'alokasi')),
-                icon: const Icon(Icons.view_in_ar_outlined),
-                label: const Text('Pratinjau alokasi 3D'),
-              ),
-          ],
-        ),
+          ),
         const SizedBox(height: FleetSpace.md),
         if (_mutating || query.isRefreshing) const LinearProgressIndicator(),
         query.when(
@@ -433,43 +439,66 @@ class _InventoryListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFleet = row.kind.isFleet;
+    final text = Theme.of(context).textTheme;
     final detail = isFleet
-        ? '${row.text('license_plate')} · ${quantityText(row.number('max_payload_kg'))} kg'
-        : '${row.text('destination')} · ${row.number('quantity')} unit';
+        ? '${row.text('license_plate')} · ${formatIdNumber(row.number('max_payload_kg'))} kg'
+        : '${row.text('destination')} · ${formatIdNumber(row.number('quantity'), maxDecimals: 0)} unit';
     return FleetBentoTile(
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: FleetSpace.md,
-          vertical: FleetSpace.xs,
-        ),
-        leading: CatalogThumbnail(
-          assetPath: isFleet
-              ? vehicleCatalogAsset(row.category)
-              : cargoCatalogAsset(row.category),
-          fallbackIcon: isFleet
-              ? Icons.local_shipping_outlined
-              : Icons.inventory_2_outlined,
-          width: 66,
-          height: 50,
-        ),
-        title: Text(
-          row.name,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${row.code} · ${row.kind.categories[row.category] ?? row.category}',
+      padding: const EdgeInsets.all(12),
+      borderColor: const Color(0xFFE9E6DF),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          CatalogThumbnail(
+            assetPath: isFleet
+                ? vehicleCatalogAsset(row.category)
+                : cargoCatalogAsset(row.category),
+            fallbackIcon: isFleet
+                ? Icons.local_shipping_outlined
+                : Icons.inventory_2_outlined,
+            width: 72,
+            height: 54,
+          ),
+          const SizedBox(width: FleetSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        row.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _badge(row),
+                  ],
+                ),
+                const SizedBox(height: FleetSpace.xs),
+                Text(
+                  '${row.code} · ${row.kind.categories[row.category] ?? row.category} · $detail',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(
+                    color: FleetColors.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
-            Text(detail),
-            const SizedBox(height: FleetSpace.xs),
-            _badge(row),
-          ],
-        ),
-        trailing: const Icon(Icons.chevron_right, color: FleetColors.muted),
-        onTap: onTap,
+          ),
+          const SizedBox(width: 4),
+          const Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: FleetColors.muted,
+          ),
+        ],
       ),
     );
   }
@@ -508,13 +537,13 @@ class _RecordDetail extends ConsumerWidget {
     final highlights = fleet
         ? <(String, String)>[
             ('Jenis', row.kind.categories[row.category] ?? row.category),
-            ('Kapasitas', unit('max_payload_kg', 'kg')),
-            ('Volume', unit('volume_m3', 'm³', decimals: 3)),
+            ('Kapasitas', '${formatIdNumber(row.number('max_payload_kg'))} kg'),
+            ('Volume', '${formatIdNumber(row.number('volume_m3'), maxDecimals: 2)} m³'),
           ]
         : <(String, String)>[
             ('Kategori', row.kind.categories[row.category] ?? row.category),
-            ('Jumlah', unit('quantity', 'unit')),
-            ('Total berat', unit('total_weight_kg', 'kg')),
+            ('Jumlah', '${formatIdNumber(row.number('quantity'), maxDecimals: 0)} unit'),
+            ('Total berat', '${formatIdNumber(row.number('total_weight_kg'))} kg'),
           ];
 
     final specs = fleet
@@ -568,8 +597,17 @@ class _RecordDetail extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(width: FleetSpace.sm),
+          const SizedBox(width: FleetSpace.xs),
           _badge(row),
+          const SizedBox(width: 2),
+          IconButton(
+            tooltip: 'Tutup',
+            onPressed: () => Navigator.pop(context),
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            icon: const Icon(Icons.close_rounded, size: 20),
+          ),
         ],
       ),
       content: SizedBox(
@@ -707,11 +745,8 @@ class _RecordDetail extends ConsumerWidget {
       actions: [
         SizedBox(
           width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hasSecondaryAction || canEdit) ...[
-                Row(
+          child: (hasSecondaryAction || canEdit)
+              ? Row(
                   children: [
                     if (scope.role == UserRole.admin &&
                         fleet &&
@@ -724,7 +759,15 @@ class _RecordDetail extends ConsumerWidget {
                                 ? _RecordAction.deactivate
                                 : _RecordAction.activate,
                           ),
-                          child: Text(row.active ? 'Nonaktifkan' : 'Aktifkan'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: FleetColors.redDark,
+                            side: const BorderSide(color: Color(0x66A52D26)),
+                          ),
+                          child: Text(
+                            row.active ? 'Nonaktifkan' : 'Aktifkan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     if (scope.role == UserRole.admin &&
@@ -734,7 +777,15 @@ class _RecordDetail extends ConsumerWidget {
                         child: OutlinedButton(
                           onPressed: () =>
                               Navigator.pop(context, _RecordAction.delete),
-                          child: const Text('Hapus'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: FleetColors.redDark,
+                            side: const BorderSide(color: Color(0x66A52D26)),
+                          ),
+                          child: const Text(
+                            'Hapus',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     if (hasSecondaryAction && canEdit)
@@ -748,15 +799,11 @@ class _RecordDetail extends ConsumerWidget {
                         ),
                       ),
                   ],
+                )
+              : OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Tutup'),
                 ),
-                const SizedBox(height: 6),
-              ],
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Tutup'),
-              ),
-            ],
-          ),
         ),
       ],
     );

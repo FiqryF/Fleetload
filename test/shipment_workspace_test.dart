@@ -197,11 +197,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('SIM-SH-001 · Depot Simulasi'), findsOneWidget);
+      expect(find.text('SIM-SH-001'), findsOneWidget);
+      expect(find.text('Depot Simulasi'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _capture(tester, key, 'fixture-${role.value}-${width.toInt()}');
       if (role == UserRole.admin && width == 1440) {
-        await tester.tap(find.text('SIM-SH-001 · Depot Simulasi'));
+        await tester.tap(find.text('SIM-SH-001'));
         await tester.pumpAndSettle();
         expect(find.text('Linimasa pengiriman'), findsOneWidget);
         expect(find.text('6 × Peti Simulasi'), findsOneWidget);

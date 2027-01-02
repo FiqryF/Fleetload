@@ -67,21 +67,44 @@ class DriverAllocationScreen extends ConsumerWidget {
           },
         ),
         const SizedBox(height: FleetSpace.md),
-        Wrap(
-          spacing: FleetSpace.sm,
-          runSpacing: FleetSpace.sm,
+        Row(
           children: [
-            OutlinedButton.icon(
-              onPressed: () =>
-                  context.push(rolePath(UserRole.driver, 'unloading')),
-              icon: const Icon(Icons.qr_code_scanner_outlined),
-              label: const Text('Lihat progres muatan'),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    context.push(rolePath(UserRole.driver, 'unloading')),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_scanner_outlined, size: 18),
+                label: const Text(
+                  'Lihat progres muatan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  context.push(rolePath(UserRole.driver, 'visualisasi')),
-              icon: const Icon(Icons.view_in_ar_outlined),
-              label: const Text('Buka pratinjau 3D'),
+            const SizedBox(width: FleetSpace.sm),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    context.push(rolePath(UserRole.driver, 'visualisasi')),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                ),
+                icon: const Icon(Icons.view_in_ar_outlined, size: 18),
+                label: const Text(
+                  'Buka pratinjau 3D',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ],
         ),
@@ -172,28 +195,47 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
                   style: text.bodyMedium?.copyWith(color: FleetColors.warm),
                 ),
                 const SizedBox(height: FleetSpace.lg),
-                Wrap(
-                  spacing: FleetSpace.xl,
-                  runSpacing: FleetSpace.md,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    FleetRingGauge(
-                      percent: allocation.volumeUtilizationPercent.toDouble(),
-                      label: 'Volume',
-                      color: FleetColors.red,
-                      dark: true,
-                    ),
-                    FleetRingGauge(
-                      percent: allocation.weightUtilizationPercent.toDouble(),
-                      label: 'Berat',
-                      color: FleetColors.green,
-                      dark: true,
-                    ),
-                    _HeroStat(
-                      value: '${allocation.totalAllocatedQuantity} unit',
-                      label: 'Total muatan',
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, heroBox) {
+                    final compact =
+                        MediaQuery.textScalerOf(context).scale(1) > 1.4 ||
+                        heroBox.maxWidth < 330;
+                    final metrics = [
+                      FleetRingGauge(
+                        percent: allocation.volumeUtilizationPercent.toDouble(),
+                        label: 'Volume',
+                        color: FleetColors.red,
+                        dark: true,
+                      ),
+                      FleetRingGauge(
+                        percent: allocation.weightUtilizationPercent.toDouble(),
+                        label: 'Berat',
+                        color: FleetColors.green,
+                        dark: true,
+                      ),
+                      _HeroStat(
+                        value: '${allocation.totalAllocatedQuantity} unit',
+                        label: 'Total muatan',
+                      ),
+                    ];
+                    if (compact) {
+                      return Wrap(
+                        spacing: FleetSpace.lg,
+                        runSpacing: FleetSpace.md,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: metrics,
+                      );
+                    }
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        metrics[0],
+                        metrics[1],
+                        Flexible(child: metrics[2]),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -224,28 +266,43 @@ class _DriverAllocationCardState extends State<_DriverAllocationCard> {
               for (final unit in (_showAllPlacements
                   ? allocation.allocatedUnits
                   : allocation.allocatedUnits.take(10).toList(growable: false))) ...[
-                InkWell(
-                  borderRadius: FleetRadius.control,
-                  onTap: () => setState(
-                    () => _selectedPlacementId =
-                        _selectedPlacementId == unit.placementId
-                        ? null
-                        : unit.placementId,
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: _selectedPlacementId == unit.placementId
-                          ? FleetColors.redWash
-                          : null,
-                      borderRadius: FleetRadius.control,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(FleetSpace.xs),
-                      child: _PlacementRow(unit: unit),
-                    ),
-                  ),
+                Builder(
+                  builder: (_) {
+                    final isSel = _selectedPlacementId == unit.placementId;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: isSel
+                            ? const Color(0xFFFBF0EE)
+                            : const Color(0xFFFAF9F6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: FleetRadius.control,
+                          side: BorderSide(
+                            color: isSel
+                                ? FleetColors.red
+                                : const Color(0xFFECE9E3),
+                            width: isSel ? 1.5 : 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => setState(
+                            () => _selectedPlacementId = isSel
+                                ? null
+                                : unit.placementId,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: _PlacementRow(unit: unit, selected: isSel),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                const Divider(height: FleetSpace.lg),
               ],
               if (allocation.allocatedUnits.length > 10)
                 SizedBox(
@@ -300,8 +357,9 @@ class _HeroStat extends StatelessWidget {
 }
 
 class _PlacementRow extends StatelessWidget {
-  const _PlacementRow({required this.unit});
+  const _PlacementRow({required this.unit, this.selected = false});
   final PlacedCargoUnit unit;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -310,41 +368,90 @@ class _PlacementRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DecoratedBox(
-          decoration: const BoxDecoration(
-            color: FleetColors.redWash,
-            borderRadius: FleetRadius.control,
+          decoration: BoxDecoration(
+            color: selected ? FleetColors.red : const Color(0xFFECE9E3),
+            borderRadius: const BorderRadius.all(Radius.circular(9)),
           ),
           child: SizedBox(
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             child: Center(
               child: Text(
                 '#${unit.loadingOrder}',
-                style: text.labelMedium?.copyWith(color: FleetColors.redDark),
+                style: text.labelSmall?.copyWith(
+                  color: selected ? Colors.white : FleetColors.ink,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
         ),
-        const SizedBox(width: FleetSpace.md),
+        const SizedBox(width: FleetSpace.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${unit.cargoName} (${unit.cargoCode} · unit ${unit.cargoUnitIndex})',
-                style: text.titleMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      unit.cargoName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: FleetSpace.xs),
+                  Text(
+                    '${formatIdNumber(unit.weightKg)} kg',
+                    style: text.labelMedium?.copyWith(
+                      color: FleetColors.redDark,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: FleetSpace.xs),
+              const SizedBox(height: 4),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: FleetColors.alternate,
+                  borderRadius: FleetRadius.pill,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    '${unit.cargoCode} · Unit #${unit.cargoUnitIndex}',
+                    style: text.labelSmall?.copyWith(
+                      fontSize: 10.5,
+                      color: FleetColors.inkSoft,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
               Text(
-                'Posisi (${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
-                'Ukuran ${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
-                '${quantityText(unit.weightKg)} kg',
-                style: text.bodySmall?.copyWith(color: FleetColors.muted),
+                'Posisi (${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm  ·  '
+                '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(
+                  color: FleetColors.muted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
               if (unit.isFragile ||
                   !unit.isStackable ||
                   unit.loadingStatus != null) ...[
-                const SizedBox(height: FleetSpace.xs),
+                const SizedBox(height: 6),
                 Wrap(
                   spacing: FleetSpace.xs,
                   runSpacing: FleetSpace.xs,

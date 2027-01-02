@@ -112,6 +112,11 @@ Future<void> mount(
 }
 
 Future<void> submit(WidgetTester tester) async {
+  if (find.text('Login').evaluate().isNotEmpty) {
+    await tester.ensureVisible(find.text('Login'));
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+  }
   await tester.enterText(
     find.byType(TextFormField).at(0),
     'operator@fleetload.example',
@@ -122,12 +127,68 @@ Future<void> submit(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'first open shows welcome animation with logo, greeting, and login button',
+    (tester) async {
+      for (final width in [390.0, 1440.0]) {
+        await mount(tester, FakeAuth(account(UserRole.admin)), width: width);
+        expect(find.text('Selamat datang'), findsOneWidget);
+        expect(find.text('Login'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Login'));
+        await tester.pumpAndSettle();
+        expect(find.text('Masuk ke FleetLoad'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets('welcome opening video falls back cleanly to reveal without errors', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 820);
+    addTearDown(tester.view.reset);
+    final fake = FakeAuth(account(UserRole.admin));
+    addTearDown(fake.events.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fake),
+          inventoryRepositoryProvider.overrideWithValue(
+            InventoryFixture(fake.account.role),
+          ),
+          dashboardProvider.overrideWith(
+            (ref, scope) async => {
+              'fleet': {'available': 1},
+              'shipments': {'completed': 2},
+              'cargo': {'pending': 3},
+            },
+          ),
+          connectivityProvider.overrideWith(
+            (ref) => Stream.value([ConnectivityResult.wifi]),
+          ),
+        ],
+        child: const FleetLoadApp(),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('fleetload-opening-video')), findsNothing);
+    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login controls have labels and Android touch targets', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
     try {
       await mount(tester, FakeAuth(account(UserRole.admin)), width: 360);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.tap(find.text('Login'));
+      await tester.pumpAndSettle();
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     } finally {
@@ -192,6 +253,18 @@ void main() {
   });
 
   test('route guards preserve same-role deep links and block anonymous or cross-role access', () {
+    expect(
+      routeRedirect(uri: Uri.parse('/'), restoring: false, profile: null),
+      '/selamat-datang',
+    );
+    expect(
+      routeRedirect(
+        uri: Uri.parse('/selamat-datang'),
+        restoring: false,
+        profile: account(UserRole.admin),
+      ),
+      '/admin/beranda',
+    );
     final uri = Uri.parse('/driver/tugas');
     final pending = routeRedirect(uri: uri, restoring: true, profile: null)!;
     final signIn = routeRedirect(

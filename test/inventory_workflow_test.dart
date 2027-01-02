@@ -42,6 +42,10 @@ Future<InventoryFixture> openCatalog(
 }
 
 Future<void> tapButton(WidgetTester tester, String label) async {
+  for (final element in find.byType(Scaffold).evaluate()) {
+    ScaffoldMessenger.maybeOf(element)?.removeCurrentSnackBar();
+  }
+  await tester.pumpAndSettle();
   final button = find.text(label, skipOffstage: false).hitTestable();
   final target = button.evaluate().isEmpty ? find.text(label) : button;
   await tester.ensureVisible(target.first);

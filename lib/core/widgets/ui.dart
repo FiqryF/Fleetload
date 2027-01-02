@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/fleet_theme.dart';
@@ -69,6 +70,7 @@ class FleetStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final (foreground, background) = switch (tone) {
       StatusTone.neutral => (FleetColors.inkSoft, FleetColors.alternate),
       StatusTone.success => (const Color(0xFF1F5132), const Color(0xFFE4F1E7)),
@@ -77,17 +79,16 @@ class FleetStatus extends StatelessWidget {
     };
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: FleetRadius.pill,
+        borderRadius: kIsWeb
+            ? const BorderRadius.all(Radius.circular(6))
+            : FleetRadius.pill,
         color: background,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 4,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Text(
           label,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          style: (kIsWeb ? text.labelSmall : text.labelMedium)?.copyWith(
             color: foreground,
             fontWeight: FontWeight.w600,
           ),
@@ -110,10 +111,7 @@ class InlineNotice extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: FleetRadius.control,
-        ),
+        decoration: BoxDecoration(color: bg, borderRadius: FleetRadius.control),
         child: Padding(
           padding: const EdgeInsets.all(FleetSpace.md),
           child: Row(

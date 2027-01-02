@@ -5,6 +5,7 @@ import '../../app/router/role_routes.dart';
 import '../../app/theme/fleet_theme.dart';
 import '../../core/widgets/bento_ui.dart';
 import '../../core/widgets/ui.dart';
+import '../auth/domain/profile.dart';
 import '../auth/presentation/auth_controller.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -127,7 +128,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 FleetPhotoHero(
-                  photoKey: 'dispatch_hub',
+                  photoKey: switch (profile.role) {
+                    UserRole.admin => 'dispatch_hub',
+                    UserRole.warehouse => 'warehouse_dock',
+                    UserRole.driver => 'freight_highway',
+                  },
                   label: profile.role.label,
                   title: profile.fullName.isNotEmpty
                       ? profile.fullName

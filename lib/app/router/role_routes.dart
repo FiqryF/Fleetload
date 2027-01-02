@@ -178,19 +178,29 @@ String? routeRedirect({
   required Profile? profile,
 }) {
   final path = uri.path;
-  final transition = path == '/masuk' || path == '/memuat';
+  final transition =
+      path == '/selamat-datang' || path == '/masuk' || path == '/memuat';
   final nextPath = transition ? uri.queryParameters['lanjut'] : path;
   final role = profile?.isActive == true ? profile!.role : null;
 
   String transitionTo(String destination) => Uri(
     path: destination,
-    queryParameters: nextPath == null || nextPath == '/'
+    queryParameters:
+        nextPath == null || nextPath == '/' || nextPath == '/selamat-datang'
         ? null
         : {'lanjut': nextPath},
   ).toString();
 
   if (restoring) return path == '/memuat' ? null : transitionTo('/memuat');
-  if (role == null) return path == '/masuk' ? null : transitionTo('/masuk');
+  if (role == null) {
+    if (path == '/masuk' || path == '/selamat-datang') return null;
+    if (nextPath != null &&
+        nextPath != '/' &&
+        nextPath != '/selamat-datang') {
+      return transitionTo('/masuk');
+    }
+    return '/selamat-datang';
+  }
   if (transition || !_allowedPath(role, path)) {
     return nextPath != null && _allowedPath(role, nextPath)
         ? nextPath

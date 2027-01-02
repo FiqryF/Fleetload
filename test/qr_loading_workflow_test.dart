@@ -400,11 +400,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded).first);
       await tester.pumpAndSettle();
       expect(find.text('QR katalog muatan'), findsOneWidget);
       expect(find.byType(FleetQrCode), findsOneWidget);
-      await tester.tap(find.text('Tutup'));
+      await tester.tap(find.byTooltip('Tutup'));
       await tester.pumpAndSettle();
 
       await tester.pumpWidget(

@@ -572,51 +572,76 @@ class _QrLoadingScreenState extends ConsumerState<QrLoadingScreen> {
                     height: 8,
                   ),
                   const SizedBox(height: FleetSpace.md),
-                  Wrap(
-                    spacing: FleetSpace.sm,
-                    runSpacing: FleetSpace.sm,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => setState(() {
-                          _show3d = !_show3d;
-                          _cameraActive = false;
-                        }),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.12),
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white30),
-                        ),
-                        icon: Icon(
-                          _show3d
-                              ? Icons.visibility_off_outlined
-                              : Icons.view_in_ar_outlined,
-                          size: 18,
-                        ),
-                        label: Text(
-                          _show3d ? 'Sembunyikan 3D' : 'Lihat posisi 3D',
-                        ),
+                  if (_canVerify && action != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _submitting || offline
+                            ? null
+                            : () => _transition(summary.id, action),
+                        child: Text(actionLabel),
                       ),
-                      if (_canVerify && action != null)
-                        FilledButton(
-                          onPressed: _submitting || offline
-                              ? null
-                              : () => _transition(summary.id, action),
-                          child: Text(actionLabel),
-                        ),
-                      if (widget.role != UserRole.driver &&
-                          session.items.isNotEmpty)
-                        OutlinedButton.icon(
-                          onPressed: () => _printBatch(session.items),
-                          icon: const Icon(Icons.print_outlined),
-                          label: const Text('Cetak semua label'),
+                    ),
+                    const SizedBox(height: FleetSpace.sm),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => setState(() {
+                            _show3d = !_show3d;
+                            _cameraActive = false;
+                          }),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: Colors.white.withValues(
                               alpha: 0.12,
                             ),
                             foregroundColor: Colors.white,
                             side: const BorderSide(color: Colors.white30),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
+                          ),
+                          icon: Icon(
+                            _show3d
+                                ? Icons.visibility_off_outlined
+                                : Icons.view_in_ar_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _show3d ? 'Sembunyikan 3D' : 'Lihat posisi 3D',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                      ),
+                      if (widget.role != UserRole.driver &&
+                          session.items.isNotEmpty) ...[
+                        const SizedBox(width: FleetSpace.sm),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _printBatch(session.items),
+                            icon: const Icon(Icons.print_outlined, size: 18),
+                            label: const Text(
+                              'Cetak semua label',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.12,
+                              ),
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(color: Colors.white30),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],

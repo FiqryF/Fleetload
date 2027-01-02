@@ -6,6 +6,7 @@ import '../../core/widgets/ui.dart';
 import '../theme/fleet_theme.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/dashboard/role_shell.dart';
 import '../../features/dashboard/role_page.dart';
 import '../../features/profile/profile_screen.dart';
@@ -27,8 +28,32 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const Scaffold(body: Center(child: BusyIndicator())),
       ),
       GoRoute(
+        path: '/selamat-datang',
+        builder: (_, _) => const WelcomeScreen(),
+      ),
+      GoRoute(
         path: '/masuk',
-        builder: (_, _) => LoginScreen(auth: auth),
+        pageBuilder: (_, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: const Duration(milliseconds: 280),
+          child: LoginScreen(auth: auth),
+          transitionsBuilder: (_, animation, _, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.06, 0),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
       GoRoute(
         path: '/profil',

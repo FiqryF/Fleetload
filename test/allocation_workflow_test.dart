@@ -91,8 +91,9 @@ void main() {
 
       // History view shows confirmed record.
       await tapText(tester, 'Riwayat Alokasi');
-      expect(find.textContaining('AL-00001 · Box Truck Pasteur'), findsOneWidget);
-      await tapText(tester, 'AL-00001 · Box Truck Pasteur');
+      expect(find.text('AL-00001'), findsOneWidget);
+      expect(find.text('Box Truck Pasteur'), findsOneWidget);
+      await tapText(tester, 'AL-00001');
 
       // Cancel releases reservation.
       await tapText(tester, 'Batalkan alokasi');

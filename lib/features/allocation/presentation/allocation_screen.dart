@@ -36,6 +36,7 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
   String _cargoQuery = '';
   String _cargoCategory = 'all';
   String _historyFilter = 'all';
+  bool _showAllHistory = false;
 
   LoadAllocationResult? _result;
   bool _computing = false;
@@ -401,14 +402,31 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
         content: const Text(
           'Riwayat alokasi tetap disimpan, sedangkan reservasi muatan akan dilepas agar dapat dialokasikan ulang.',
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Tutup'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Batalkan alokasi'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Tutup'),
+                ),
+              ),
+              const SizedBox(width: FleetSpace.sm),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FleetColors.red,
+                  ),
+                  child: const Text(
+                    'Batalkan alokasi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -487,45 +505,24 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LayoutBuilder(
-          builder: (context, bounds) {
-            final segmented = FleetSegmentedControl<int>(
-              selected: _modeIndex,
-              expand: bounds.maxWidth < 560,
-              onChanged: (idx) => setState(() => _modeIndex = idx),
-              options: const [
-                (value: 0, label: 'Alokasi Baru', icon: Icons.add_box_outlined),
-                (value: 1, label: 'Riwayat Alokasi', icon: Icons.history),
-              ],
-            );
-            final catalogLink = TextButton.icon(
-              onPressed: () =>
-                  context.push(rolePath(widget.role, 'visualisasi')),
-              icon: const Icon(Icons.view_in_ar_outlined, size: 18),
-              label: const Text('Katalog 3D Armada'),
-            );
-            if (bounds.maxWidth < 560) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  segmented,
-                  const SizedBox(height: FleetSpace.xs),
-                  Align(alignment: Alignment.centerRight, child: catalogLink),
-                ],
-              );
-            }
-            return Row(
-              children: [segmented, const Spacer(), catalogLink],
-            );
-          },
+          builder: (context, bounds) => FleetSegmentedControl<int>(
+            selected: _modeIndex,
+            expand: bounds.maxWidth < 560,
+            onChanged: (idx) => setState(() => _modeIndex = idx),
+            options: const [
+              (value: 0, label: 'Alokasi Baru', icon: Icons.add_box_outlined),
+              (value: 1, label: 'Riwayat Alokasi', icon: Icons.history),
+            ],
+          ),
         ),
         const SizedBox(height: FleetSpace.lg),
-        if (_notice != null) ...[
-          InlineNotice(_notice!, isError: _noticeIsError),
-          const SizedBox(height: FleetSpace.lg),
-        ],
-        if (_modeIndex == 1)
-          _buildHistoryView(historyAsync)
-        else
+        if (_modeIndex == 1) ...[
+          if (_notice != null) ...[
+            InlineNotice(_notice!, isError: _noticeIsError),
+            const SizedBox(height: FleetSpace.lg),
+          ],
+          _buildHistoryView(historyAsync),
+        ] else
           _buildPlannerView(fleetsAsync, cargosAsync, resvAsync, historyAsync),
       ],
     );
@@ -620,8 +617,15 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
             1 => canVisitCargo,
             _ => canVisitResult,
           },
-          onStepTap: (step) => setState(() => _wizardStep = step),
+          onStepTap: (step) => setState(() {
+            _wizardStep = step;
+            if (step == 0 && !_noticeIsError) _notice = null;
+          }),
         ),
+        if (_notice != null && (effectiveStep != 0 || _noticeIsError)) ...[
+          const SizedBox(height: FleetSpace.md),
+          InlineNotice(_notice!, isError: _noticeIsError),
+        ],
         const SizedBox(height: FleetSpace.lg),
         if (effectiveStep == 0 && !lockedResult) ...[
           if (previewFleet != null) ...[
@@ -630,6 +634,16 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
               initialVehicleType: previewFleet.category,
               showVehicleSwitcher: false,
               readOnly: true,
+            ),
+            const SizedBox(height: FleetSpace.sm),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    context.push(rolePath(widget.role, 'visualisasi')),
+                icon: const Icon(Icons.view_in_ar_outlined, size: 18),
+                label: const Text('Buka Katalog 3D Armada'),
+              ),
             ),
             const SizedBox(height: FleetSpace.xl),
           ],
@@ -1021,26 +1035,36 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
           (r) => _historyFilter == 'all' || r.status.value == _historyFilter,
         )
         .toList(growable: false);
+    final visibleRows = _showAllHistory || rows.length <= 10
+        ? rows
+        : rows.take(10).toList(growable: false);
+    final text = Theme.of(context).textTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: FleetSpace.sm,
-          runSpacing: FleetSpace.sm,
-          children: [
-            for (final (value, label) in const [
-              ('all', 'Semua'),
-              ('draft', 'Draft'),
-              ('confirmed', 'Terkonfirmasi'),
-              ('cancelled', 'Dibatalkan'),
-            ])
-              FleetFilterPill(
-                label: label,
-                selected: _historyFilter == value,
-                onTap: () => setState(() => _historyFilter = value),
-              ),
-          ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (i, entry) in const [
+                ('all', 'Semua'),
+                ('draft', 'Draft'),
+                ('confirmed', 'Terkonfirmasi'),
+                ('cancelled', 'Dibatalkan'),
+              ].indexed) ...[
+                if (i > 0) const SizedBox(width: FleetSpace.sm),
+                FleetFilterPill(
+                  label: entry.$2,
+                  selected: _historyFilter == entry.$1,
+                  onTap: () => setState(() {
+                    _historyFilter = entry.$1;
+                    _showAllHistory = false;
+                  }),
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: FleetSpace.lg),
         if (rows.isEmpty)
@@ -1050,57 +1074,148 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
             description:
                 'Draft atau alokasi yang dikonfirmasi akan tercatat di sini.',
           )
-        else
-          for (final row in rows) ...[
-            FleetPanel(
-              padding: const EdgeInsets.all(FleetSpace.lg),
-              child: InkWell(
-                onTap: _submitting ? null : () => _openSaved(row),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${row.allocationCode} · ${row.vehicleName}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+        else ...[
+          for (final row in visibleRows) ...[
+            FleetBentoTile(
+              padding: const EdgeInsets.all(FleetSpace.md),
+              borderColor: const Color(0xFFE9E6DF),
+              onTap: _submitting ? null : () => _openSaved(row),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                row.allocationCode,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelMedium?.copyWith(
+                                  color: FleetColors.redDark,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Text(
+                              ' · ${formatIdDate(row.createdAt, includeTime: false)}',
+                              maxLines: 1,
+                              style: text.labelSmall?.copyWith(
+                                color: FleetColors.muted,
+                              ),
+                            ),
+                          ],
                         ),
-                        FleetStatus(
-                          row.status.label,
-                          tone: switch (row.status) {
-                            AllocationStatus.confirmed ||
-                            AllocationStatus.fulfilled => StatusTone.success,
-                            AllocationStatus.draft => StatusTone.warning,
-                            AllocationStatus.cancelled => StatusTone.neutral,
-                          },
+                      ),
+                      const SizedBox(width: FleetSpace.sm),
+                      FleetStatus(
+                        row.status.label,
+                        tone: switch (row.status) {
+                          AllocationStatus.confirmed ||
+                          AllocationStatus.fulfilled => StatusTone.success,
+                          AllocationStatus.draft => StatusTone.warning,
+                          AllocationStatus.cancelled => StatusTone.neutral,
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    row.vehicleName,
+                    style: text.titleMedium?.copyWith(
+                      color: FleetColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    row.licensePlate,
+                    style: text.bodySmall?.copyWith(
+                      color: FleetColors.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF7F6F2),
+                      borderRadius: FleetRadius.control,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _MiniSpec(
+                                label: 'Muatan',
+                                value: '${row.allocatedQuantity} unit',
+                              ),
+                            ),
+                            const VerticalDivider(
+                              width: 14,
+                              color: Color(0xFFE4E0D8),
+                            ),
+                            Expanded(
+                              child: _MiniSpec(
+                                label: 'Volume',
+                                value:
+                                    '${formatIdNumber(row.volumeUtilizationPercent, maxDecimals: 1)}%',
+                              ),
+                            ),
+                            const VerticalDivider(
+                              width: 14,
+                              color: Color(0xFFE4E0D8),
+                            ),
+                            Expanded(
+                              child: _MiniSpec(
+                                label: 'Berat',
+                                value:
+                                    '${formatIdNumber(row.weightUtilizationPercent, maxDecimals: 1)}%',
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: FleetSpace.xs),
-                    Text(
-                      '${row.licensePlate} · ${row.allocatedQuantity} unit · '
-                      'Vol ${quantityText(row.volumeUtilizationPercent)}% · '
-                      'Berat ${quantityText(row.weightUtilizationPercent)}% · '
-                      '${_formatDate(row.createdAt)}',
-                      style: const TextStyle(color: FleetColors.muted),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: FleetSpace.sm),
+          ],
+          if (rows.length > 10) ...[
+            const SizedBox(height: FleetSpace.xs),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _showAllHistory = !_showAllHistory),
+                icon: Icon(
+                  _showAllHistory
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  _showAllHistory
+                      ? 'Ringkas (10 teratas)'
+                      : 'Tampilkan semua (${rows.length} riwayat)',
                 ),
               ),
             ),
-            const SizedBox(height: FleetSpace.md),
           ],
+        ],
       ],
     );
-  }
-
-  String _formatDate(DateTime date) {
-    final local = date.toLocal();
-    final d = local.day.toString().padLeft(2, '0');
-    final m = local.month.toString().padLeft(2, '0');
-    return '$d/$m/${local.year}';
   }
 }
 
@@ -1257,15 +1372,27 @@ class _FleetChoiceTile extends StatelessWidget {
     final widthCm = fleet.number('cargo_width_cm');
     final height = fleet.number('cargo_height_cm');
     final payload = fleet.number('max_payload_kg');
+    final text = Theme.of(context).textTheme;
+
+    final statusBadge = selected
+        ? const FleetStatus('Dipilih', tone: StatusTone.success)
+        : hasActiveAllocation
+        ? const FleetStatus('Teralokasi', tone: StatusTone.warning)
+        : fleet.status != 'available'
+        ? FleetStatus(
+            fleetStatuses[fleet.status] ?? fleet.status,
+            tone: StatusTone.neutral,
+          )
+        : const FleetStatus('Tersedia', tone: StatusTone.success);
 
     return SizedBox(
       width: width,
       child: Material(
-        color: selected ? FleetColors.redWash : FleetColors.surface,
+        color: selected ? const Color(0xFFFDF8F7) : FleetColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: FleetRadius.panel,
           side: BorderSide(
-            color: selected ? FleetColors.red : FleetColors.border,
+            color: selected ? FleetColors.red : const Color(0xFFE9E6DF),
             width: selected ? 2 : 1,
           ),
         ),
@@ -1273,11 +1400,11 @@ class _FleetChoiceTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Opacity(
-            opacity: disabled ? 0.6 : 1,
+            opacity: disabled ? 0.62 : 1,
             child: Padding(
-              padding: const EdgeInsets.all(FleetSpace.lg),
+              padding: const EdgeInsets.all(14),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1285,41 +1412,95 @@ class _FleetChoiceTile extends StatelessWidget {
                       CatalogThumbnail(
                         assetPath: vehicleCatalogAsset(fleet.category),
                         fallbackIcon: Icons.local_shipping_outlined,
-                        width: 68,
-                        height: 48,
+                        width: 74,
+                        height: 54,
                       ),
                       const SizedBox(width: FleetSpace.sm),
                       Expanded(
-                        child: Text(
-                          fleet.name,
-                          style: Theme.of(context).textTheme.titleMedium,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    fleet.code,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.labelSmall?.copyWith(
+                                      color: FleetColors.redDark,
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                statusBadge,
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              fleet.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: FleetColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              '${vehicleTypes[fleet.category] ?? fleet.category} · ${fleet.text('license_plate')}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: FleetColors.muted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      if (hasActiveAllocation)
-                        const FleetStatus(
-                          'Teralokasi',
-                          tone: StatusTone.warning,
-                        )
-                      else if (fleet.status != 'available')
-                        FleetStatus(
-                          fleetStatuses[fleet.status] ?? fleet.status,
-                          tone: StatusTone.neutral,
-                        )
-                      else if (selected)
-                        const FleetStatus('Dipilih', tone: StatusTone.success),
                     ],
                   ),
-                  const SizedBox(height: FleetSpace.xs),
-                  Text(
-                    '${fleet.code} · ${fleet.text('license_plate')} · '
-                    '${vehicleTypes[fleet.category] ?? fleet.category}',
-                    style: const TextStyle(color: FleetColors.muted),
-                  ),
-                  const SizedBox(height: FleetSpace.sm),
-                  Text(
-                    'Ruang ${quantityText(length, decimals: 0)}×${quantityText(widthCm, decimals: 0)}×${quantityText(height, decimals: 0)} cm · '
-                    'Maks ${quantityText(payload)} kg',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(height: 10),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF7F6F2),
+                      borderRadius: FleetRadius.control,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: _MiniSpec(
+                                label: 'Dimensi ruang',
+                                value:
+                                    '${formatIdNumber(length, maxDecimals: 0)} × ${formatIdNumber(widthCm, maxDecimals: 0)} × ${formatIdNumber(height, maxDecimals: 0)} cm',
+                              ),
+                            ),
+                            const VerticalDivider(
+                              width: 14,
+                              color: Color(0xFFE4E0D8),
+                            ),
+                            Expanded(
+                              flex: 4,
+                              child: _MiniSpec(
+                                label: 'Kapasitas maks',
+                                value: '${formatIdNumber(payload)} kg',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1327,6 +1508,42 @@ class _FleetChoiceTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _MiniSpec extends StatelessWidget {
+  const _MiniSpec({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.labelSmall?.copyWith(
+            fontSize: 10.5,
+            color: FleetColors.muted,
+          ),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.labelMedium?.copyWith(
+            color: FleetColors.ink,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1352,11 +1569,11 @@ class _CargoSelectorRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return Material(
-      color: selected ? const Color(0xFFFDF6F5) : FleetColors.surface,
+      color: selected ? const Color(0xFFFDF8F7) : FleetColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: FleetRadius.panel,
         side: BorderSide(
-          color: selected ? FleetColors.red : const Color(0xFFEBE8E3),
+          color: selected ? FleetColors.red : const Color(0xFFE9E6DF),
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -1364,19 +1581,36 @@ class _CargoSelectorRow extends StatelessWidget {
       child: InkWell(
         onTap: () => onChanged(selected ? 0 : available),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 12, 12, 12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Checkbox(
-                    value: selected,
-                    activeColor: FleetColors.red,
-                    onChanged: (checked) =>
-                        onChanged(checked == true ? available : 0),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: selected ? FleetColors.red : FleetColors.surface,
+                      borderRadius: const BorderRadius.all(Radius.circular(6)),
+                      border: Border.all(
+                        color: selected
+                            ? FleetColors.red
+                            : const Color(0xFFC9C5BC),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: Colors.white,
+                          )
+                        : null,
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1395,7 +1629,7 @@ class _CargoSelectorRow extends StatelessWidget {
                           cargo.code,
                           style: text.labelSmall?.copyWith(
                             color: FleetColors.redDark,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -1460,48 +1694,78 @@ class _CargoSelectorRow extends StatelessWidget {
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(left: 48, top: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${quantityText(cargo.number('length_cm'), decimals: 0)}×'
-                      '${quantityText(cargo.number('width_cm'), decimals: 0)}×'
-                      '${quantityText(cargo.number('height_cm'), decimals: 0)} cm · '
-                      '${quantityText(cargo.number('weight_kg'))} kg/unit · '
-                      'Sisa $available/$totalQty',
-                      style: text.bodySmall?.copyWith(
-                        color: FleetColors.muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+              const SizedBox(height: 10),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF7F6F2),
+                  borderRadius: FleetRadius.control,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: _MiniSpec(
+                            label: 'Dimensi',
+                            value:
+                                '${quantityText(cargo.number('length_cm'), decimals: 0)}×'
+                                '${quantityText(cargo.number('width_cm'), decimals: 0)}×'
+                                '${quantityText(cargo.number('height_cm'), decimals: 0)} cm',
+                          ),
+                        ),
+                        const VerticalDivider(
+                          width: 12,
+                          color: Color(0xFFE4E0D8),
+                        ),
+                        Expanded(
+                          flex: 4,
+                          child: _MiniSpec(
+                            label: 'Berat',
+                            value:
+                                '${formatIdNumber(cargo.number('weight_kg'))} kg',
+                          ),
+                        ),
+                        const VerticalDivider(
+                          width: 12,
+                          color: Color(0xFFE4E0D8),
+                        ),
+                        Expanded(
+                          flex: 4,
+                          child: _MiniSpec(
+                            label: 'Tersedia',
+                            value: '$available/$totalQty unit',
+                          ),
+                        ),
+                      ],
                     ),
-                    if (cargo.flag('is_fragile') ||
-                        !cargo.flag('is_stackable') ||
-                        !cargo.flag('allow_rotation')) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 4,
-                        children: [
-                          if (cargo.flag('is_fragile'))
-                            const _CompactTag(
-                              'Pecah belah',
-                              tone: StatusTone.warning,
-                            ),
-                          if (!cargo.flag('is_stackable'))
-                            const _CompactTag(
-                              'Non-tumpuk',
-                              tone: StatusTone.error,
-                            ),
-                          if (!cargo.flag('allow_rotation'))
-                            const _CompactTag('Tanpa rotasi'),
-                        ],
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
+              if (cargo.flag('is_fragile') ||
+                  !cargo.flag('is_stackable') ||
+                  !cargo.flag('allow_rotation')) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    if (cargo.flag('is_fragile'))
+                      const _CompactTag(
+                        'Pecah belah',
+                        tone: StatusTone.warning,
+                      ),
+                    if (!cargo.flag('is_stackable'))
+                      const _CompactTag('Non-tumpuk', tone: StatusTone.error),
+                    if (!cargo.flag('allow_rotation'))
+                      const _CompactTag('Tanpa rotasi'),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -1682,100 +1946,136 @@ class _ResultSummarySectionState extends State<_ResultSummarySection> {
                   Builder(
                     builder: (_) {
                       final isSel = _selectedPlacementId == unit.placementId;
-                      return InkWell(
-                        borderRadius: FleetRadius.control,
-                        onTap: () => setState(
-                          () => _selectedPlacementId = isSel
-                              ? null
-                              : unit.placementId,
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: isSel ? FleetColors.redWash : null,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: isSel
+                              ? const Color(0xFFFBF0EE)
+                              : const Color(0xFFFAF9F6),
+                          shape: RoundedRectangleBorder(
                             borderRadius: FleetRadius.control,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: FleetSpace.xs,
-                              vertical: 6,
+                            side: BorderSide(
+                              color: isSel
+                                  ? FleetColors.red
+                                  : const Color(0xFFECE9E3),
+                              width: isSel ? 1.5 : 1,
                             ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: isSel
-                                        ? FleetColors.red
-                                        : FleetColors.redWash,
-                                    borderRadius: const BorderRadius.all(
-                                      Radius.circular(9),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => setState(
+                              () => _selectedPlacementId = isSel
+                                  ? null
+                                  : unit.placementId,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: isSel
+                                          ? FleetColors.red
+                                          : const Color(0xFFECE9E3),
+                                      borderRadius: const BorderRadius.all(
+                                        Radius.circular(9),
+                                      ),
                                     ),
-                                  ),
-                                  child: SizedBox(
-                                    width: 36,
-                                    height: 36,
-                                    child: Center(
-                                      child: Text(
-                                        '#${unit.loadingOrder}',
-                                        style: text.labelSmall?.copyWith(
-                                          color: isSel
-                                              ? Colors.white
-                                              : FleetColors.redDark,
-                                          fontWeight: FontWeight.w700,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                                    child: SizedBox(
+                                      width: 36,
+                                      height: 36,
+                                      child: Center(
+                                        child: Text(
+                                          '#${unit.loadingOrder}',
+                                          style: text.labelSmall?.copyWith(
+                                            color: isSel
+                                                ? Colors.white
+                                                : FleetColors.ink,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: FleetSpace.sm),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 2,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            unit.cargoName,
-                                            style: text.bodyMedium?.copyWith(
-                                              fontWeight: FontWeight.w700,
+                                  const SizedBox(width: FleetSpace.sm),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                unit.cargoName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: text.titleSmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
                                             ),
-                                          ),
-                                          _CompactTag(
-                                            '${unit.cargoCode} · #${unit.cargoUnitIndex}',
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '(${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm · '
-                                        '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm · '
-                                        '${unit.orientation.code} · ${quantityText(unit.weightKg)} kg',
-                                        style: text.bodySmall?.copyWith(
-                                          color: FleetColors.muted,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
+                                            const SizedBox(
+                                              width: FleetSpace.xs,
+                                            ),
+                                            Text(
+                                              '${formatIdNumber(unit.weightKg)} kg',
+                                              style: text.labelMedium?.copyWith(
+                                                color: FleetColors.redDark,
+                                                fontWeight: FontWeight.w700,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
                                           ],
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 4),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            _CompactTag(
+                                              '${unit.cargoCode} · Unit #${unit.cargoUnitIndex}',
+                                            ),
+                                            _CompactTag(unit.orientation.code),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          'Posisi (${unit.positionXCm}, ${unit.positionYCm}, ${unit.positionZCm}) cm  ·  '
+                                          '${unit.placedWidthCm}×${unit.placedHeightCm}×${unit.placedLengthCm} cm',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: text.bodySmall?.copyWith(
+                                            color: FleetColors.muted,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       );
                     },
                   ),
-                  const Divider(height: FleetSpace.md),
                 ],
                 if (result.allocatedUnits.length > 10) ...[
                   const SizedBox(height: FleetSpace.xs),

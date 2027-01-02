@@ -197,13 +197,13 @@ class _ShipmentWorkspaceState extends ConsumerState<ShipmentWorkspace> {
           if (!_mapMode) _filters(context),
         ],
         if (_history)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () =>
-                  context.push(rolePath(widget.role, 'riwayat-qr')),
-              icon: const Icon(Icons.qr_code_outlined),
-              label: const Text('Riwayat verifikasi QR'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: FleetSpace.md),
+            child: FleetQuickAccessTile(
+              icon: Icons.qr_code_2_outlined,
+              label: 'Riwayat verifikasi QR',
+              subtitle: 'Log pemindaian muat & bongkar',
+              onTap: () => context.push(rolePath(widget.role, 'riwayat-qr')),
             ),
           ),
         records.when(
@@ -775,126 +775,142 @@ class _ShipmentRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final hasLiveGps = location != null && !location!.isStale(DateTime.now());
     final metaText = location == null
-        ? shipmentDate(shipment.scheduled)
-        : '${hasLiveGps ? 'GPS terkini' : 'Posisi terakhir'} · ${shipmentDate(location!.recordedAt)}';
+        ? formatIdDate(shipment.scheduled)
+        : '${hasLiveGps ? 'GPS aktif' : 'Posisi terakhir'} · ${formatIdDate(location!.recordedAt)}';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: FleetSpace.sm),
       child: FleetBentoTile(
-        color: selected ? FleetColors.redWash : FleetColors.surface,
-        padding: EdgeInsets.zero,
+        color: selected ? const Color(0xFFFDF8F7) : FleetColors.surface,
+        borderColor: selected ? FleetColors.red : const Color(0xFFE9E6DF),
+        borderWidth: selected ? 1.5 : 1,
+        padding: const EdgeInsets.all(14),
         onTap: onTap,
-        child: ClipRRect(
-          borderRadius: FleetRadius.panel,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: selected
-                    ? const [Color(0x28A52D26), Color(0x00A52D26)]
-                    : const [
-                        Color(0x16A52D26),
-                        Color(0x06A52D26),
-                        Colors.transparent,
-                      ],
-                stops: selected ? const [0.0, 0.7] : const [0.0, 0.35, 0.78],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    shipment.code,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(
+                      color: FleetColors.redDark,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: FleetSpace.sm),
+                FleetStatus(
+                  shipment.status.label,
+                  tone: _shipmentTone(shipment.status),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              shipment.destination.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium?.copyWith(
+                color: FleetColors.ink,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(
-                          Icons.local_shipping_outlined,
-                          color: FleetColors.red,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${shipment.code} · ${shipment.destination.name}',
-                              style: text.titleSmall?.copyWith(
-                                color: FleetColors.ink,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${shipment.plate} · ${shipment.driver}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: FleetColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: FleetSpace.sm),
-                      FleetStatus(
-                        shipment.status.label,
-                        tone: _shipmentTone(shipment.status),
-                      ),
-                    ],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(
+                  Icons.local_shipping_outlined,
+                  size: 15,
+                  color: FleetColors.red,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  shipment.plate,
+                  style: text.bodySmall?.copyWith(
+                    color: FleetColors.inkSoft,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Divider(height: 1, color: Color(0xFFF0EDE8)),
+                ),
+                const SizedBox(width: 12),
+                const Icon(
+                  Icons.person_outline,
+                  size: 15,
+                  color: FleetColors.muted,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    shipment.driver,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(
+                      color: FleetColors.muted,
+                    ),
                   ),
-                  Row(
-                    children: [
-                      Icon(
-                        location == null
-                            ? Icons.calendar_today_outlined
-                            : Icons.location_on_outlined,
-                        size: 14,
-                        color: hasLiveGps ? FleetColors.green : FleetColors.muted,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          metaText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(
-                            color: hasLiveGps
-                                ? FleetColors.green
-                                : FleetColors.muted,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      Text(
-                        'Detail',
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF7F6F2),
+                borderRadius: FleetRadius.control,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      location == null
+                          ? Icons.calendar_today_outlined
+                          : Icons.location_on_outlined,
+                      size: 14,
+                      color: hasLiveGps ? FleetColors.green : FleetColors.muted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        metaText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: text.labelSmall?.copyWith(
-                          color: FleetColors.redDark,
-                          fontWeight: FontWeight.w700,
+                          color: hasLiveGps
+                              ? FleetColors.green
+                              : FleetColors.muted,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(width: 2),
-                      const Icon(
-                        Icons.chevron_right,
-                        size: 16,
+                    ),
+                    const SizedBox(width: FleetSpace.sm),
+                    Text(
+                      'Lihat detail',
+                      style: text.labelSmall?.copyWith(
                         color: FleetColors.redDark,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: FleetColors.redDark,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -950,14 +966,31 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
           content: const Text(
             'Armada akan tersedia kembali. Alokasi dan reservasi muatan tetap tercatat.',
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Kembali'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Batalkan pengiriman'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Kembali'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: FleetColors.red,
+                    ),
+                    child: const Text(
+                      'Batalkan pengiriman',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1326,22 +1359,50 @@ class _ShipmentDetailSheetState extends ConsumerState<ShipmentDetailSheet> {
                       (shipment.status == ShipmentStatus.scheduled ||
                           shipment.status == ShipmentStatus.ready)) ...[
                     const SizedBox(height: FleetSpace.md),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
+                    Row(
                       children: [
-                        OutlinedButton(
-                          onPressed: _busy ? null : () => _edit(shipment),
-                          child: const Text('Edit jadwal dan tujuan'),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _busy ? null : () => _edit(shipment),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 12,
+                              ),
+                            ),
+                            child: const Text(
+                              'Edit jadwal dan tujuan',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ),
                         if (shipment.status == ShipmentStatus.scheduled &&
-                            physical == 'waiting_loading')
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _transition('cancel'),
-                            child: const Text('Batalkan pengiriman'),
+                            physical == 'waiting_loading') ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _transition('cancel'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: FleetColors.redDark,
+                                side: const BorderSide(
+                                  color: Color(0x55A52D26),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 12,
+                                ),
+                              ),
+                              child: const Text(
+                                'Batalkan pengiriman',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ),
+                        ],
                       ],
                     ),
                   ],

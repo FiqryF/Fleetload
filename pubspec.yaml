@@ -28,6 +28,7 @@ dependencies:
   latlong2: ^0.10.1
   geolocator: ^14.0.1
   url_launcher: ^6.3.3
+  video_player: ^2.9.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -49,6 +50,7 @@ flutter:
     - assets/images/3d/vehicles/
     - assets/images/3d/cargo/
     - assets/images/3d/environments/
+    - assets/videos/fleetload_intro.mp4
     - visualization/bundle/
   fonts:
     - family: Inter

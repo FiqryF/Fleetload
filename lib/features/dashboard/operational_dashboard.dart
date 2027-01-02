@@ -1005,50 +1005,46 @@ class _InteractiveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ClipRRect(
-      borderRadius: FleetRadius.control,
+    return Material(
+      color: const Color(0xFFFAF9F6),
+      shape: RoundedRectangleBorder(
+        borderRadius: FleetRadius.control,
+        side: const BorderSide(color: Color(0xFFECE9E3)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         borderRadius: FleetRadius.control,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Color(0x14A52D26),
-                Color(0x05A52D26),
-                Colors.transparent,
-              ],
-              stops: [0.0, 0.35, 0.8],
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: FleetColors.red),
-                const SizedBox(width: FleetSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: text.titleSmall),
-                      Text(
-                        subtitle,
-                        style: text.bodySmall?.copyWith(color: FleetColors.muted),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: FleetColors.red),
+              const SizedBox(width: FleetSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: text.bodySmall?.copyWith(color: FleetColors.muted),
+                    ),
+                  ],
                 ),
-                if (onTap != null)
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: FleetColors.muted,
-                  ),
-              ],
-            ),
+              ),
+              if (onTap != null)
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: FleetColors.muted,
+                ),
+            ],
           ),
         ),
       ),
